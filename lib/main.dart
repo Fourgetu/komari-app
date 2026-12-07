@@ -12,6 +12,7 @@ import 'app/providers.dart';
 import 'app/router.dart';
 import 'app/theme/sao_theme.dart';
 import 'background/alert_worker.dart';
+import 'background/widget_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +57,7 @@ class _KomariAppState extends ConsumerState<KomariApp>
 
   void _bindHomeWidgetDeepLinks() {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
+    KomariWidgetSync.ensureInitialized();
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_handleWidgetUri);
     _widgetClickSub = HomeWidget.widgetClicked.listen(_handleWidgetUri);
   }

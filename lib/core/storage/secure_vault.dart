@@ -6,7 +6,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// `SharedPreferences` JSON profiles.
 class SecureVault {
   SecureVault([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage();
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            iOptions: IOSOptions(
+              accessibility: KeychainAccessibility.first_unlock,
+            ),
+          );
 
   final FlutterSecureStorage _storage;
 

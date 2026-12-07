@@ -10,16 +10,27 @@ import '../data/models/app_settings.dart';
 import '../data/models/komari_models.dart';
 import '../data/models/server_profile.dart';
 
-/// Bridges live Komari telemetry into Android AppWidgets (and future iOS WidgetKit)
+/// Bridges live Komari telemetry into Android AppWidgets and iOS WidgetKit
 /// via `home_widget`.
 class KomariWidgetSync {
   KomariWidgetSync._();
 
+  static const iosAppGroupId = 'group.com.komari.komariApp';
   static const clusterAndroidName = 'ClusterOverviewWidgetProvider';
   static const nodeAndroidName = 'NodeStatusWidgetProvider';
+  static const clusterIosKind = 'ClusterOverviewWidget';
+  static const nodeIosKind = 'NodeStatusWidget';
+
+  static bool _iosGroupConfigured = false;
 
   static bool get _isMobilePlatform =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  static Future<void> ensureInitialized() async {
+    if (kIsWeb || !Platform.isIOS || _iosGroupConfigured) return;
+    await HomeWidget.setAppGroupId(iosAppGroupId);
+    _iosGroupConfigured = true;
+  }
 
   static Future<void> syncClusterAndNode({
     required ServerProfile server,
@@ -45,6 +56,7 @@ class KomariWidgetSync {
     required AppSettings settings,
   }) async {
     if (!_isMobilePlatform) return;
+    await ensureInitialized();
 
     final bundles = [
       for (final n in nodes) NodeBundle(info: n, status: statuses[n.uuid]),
@@ -137,8 +149,14 @@ class KomariWidgetSync {
     }
 
     await Future.wait([
-      HomeWidget.updateWidget(androidName: clusterAndroidName),
-      HomeWidget.updateWidget(androidName: nodeAndroidName),
+      HomeWidget.updateWidget(
+        androidName: clusterAndroidName,
+        iOSName: clusterIosKind,
+      ),
+      HomeWidget.updateWidget(
+        androidName: nodeAndroidName,
+        iOSName: nodeIosKind,
+      ),
     ]);
   }
 }

@@ -527,7 +527,7 @@ class _SiteEditorSheetState extends ConsumerState<_SiteEditorSheet> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '使用 Android Keystore 加密存储，无 Cookie 过期问题，最适合桌面小组件与后台巡检；且远程执行免重复 2FA。',
+                  '使用系统安全存储（Android Keystore / iOS Keychain）加密保存，无 Cookie 过期问题，最适合桌面小组件与后台巡检；且远程执行免重复 2FA。',
                   style: TextStyle(fontSize: 11.5, color: p.textMuted),
                 ),
               ],

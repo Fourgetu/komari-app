@@ -1,15 +1,18 @@
 # Komari Monitor App
 
-基于 **Flutter 3** 开发的 [komari-monitor/komari](https://github.com/komari-monitor/komari) 纯原生跨平台服务器监控与运维客户端（Android 优先，保持 iOS 架构兼容）。
+基于 **Flutter 3** 开发的 [komari-monitor/komari](https://github.com/komari-monitor/komari) 纯原生跨平台服务器监控与运维客户端（支持 **Android** 与 **iOS 15.0+**）。
 
 ## 下载安装
 
-前往 [Releases](https://github.com/Fourgetu/komari-app/releases) 下载对应架构的 APK：
+前往 [Releases](https://github.com/Fourgetu/komari-app/releases) 下载对应平台安装包：
 
-- **`app-arm64-v8a-release.apk`**（推荐，适用于绝大多数现代安卓手机，约 20 MB）
-- `app-armeabi-v7a-release.apk`（较老 32 位 ARM 设备）
-- `app-x86_64-release.apk`（模拟器 / x86 平板）
-- `app-release.apk`（全架构通用包）
+- **Android**：
+  - **`app-arm64-v8a-release.apk`**（推荐，适用于绝大多数现代安卓手机，约 20 MB）
+  - `app-armeabi-v7a-release.apk`（较老 32 位 ARM 设备）
+  - `app-x86_64-release.apk`（模拟器 / x86 平板）
+  - `app-release.apk`（全架构通用包）
+- **iOS（最低支持 iOS 15.0）**：
+  - **`komari-ios-unsigned.ipa`**（未签名安装包，可通过 TrollStore、AltStore、SideStore、Sideloadly 或 Xcode 自签安装）
 
 > 首次打开后点击「**添加 Komari 站点**」输入你的自建服务端地址即可使用；支持访客免登、管理员账密（含 2FA TOTP）以及 `Bearer API Key` 三种方式。
 
@@ -32,9 +35,9 @@
   - Ping 探测任务管理（ICMP / TCP / HTTP）。
   - 批量远程命令执行（支持敏感操作二次 2FA TOTP 弹窗）与输出历史查看。
   - 服务端离线通知开关 / 宽限期、审计日志检索、活跃会话管理。
-- **Android 系统集成**：
-  - **双桌面小组件**：`Komari 集群总览`（4×2）与 `Komari 单节点状态`（2×2，点击 Deep Link 直达详情），自适应浅/深色。
-  - **后台巡检告警**：基于 `workmanager` + 本地通知（最短 15 分钟周期，内置去重冷却，并同步刷新小组件）。
+- **Android & iOS 15+ 系统集成**：
+  - **双桌面小组件**：Android AppWidget 与 iOS **WidgetKit**（`Komari 集群总览` + `Komari 单节点状态`，支持 `komari://` Deep Link 直达详情，自适应浅/深色）。
+  - **后台巡检告警**：Android 基于 `WorkManager`、iOS 基于 `BGAppRefreshTask` + 本地通知（内置去重冷却，并同步刷新小组件）。
 
 ## 本地开发与构建
 
@@ -42,13 +45,19 @@
 flutter pub get
 flutter analyze
 flutter test
+
+# Android APK
 flutter build apk --release
 # 按 ABI 分包减小体积：
 flutter build apk --release --split-per-abi
+
+# iOS（最低支持 iOS 15.0，需 macOS + Xcode）
+flutter build ios --release --no-codesign
+# 真机签名打包可使用 Xcode 打开 ios/Runner.xcworkspace 配置 Team 后 Archive
 ```
 
 ## 自动构建（GitHub Actions）
 
-已内置 [.github/workflows/build-android.yml](.github/workflows/build-android.yml)：
-- 推送 `main` 或提 PR 时自动运行 `flutter analyze`、`flutter test` 并产出 APK Artifact。
-- 推送 `v*` 标签（如 `git tag v1.2.1 && git push origin v1.2.1`）时自动发布 GitHub Release 并附带通用版及分架构 APK。
+已内置 [.github/workflows/build-android.yml](.github/workflows/build-android.yml) 与 [.github/workflows/build-ios.yml](.github/workflows/build-ios.yml)：
+- 推送 `main` 或提 PR 时自动运行 `flutter analyze`、`flutter test` 并产出 Android APK 与未签名 iOS IPA Artifact。
+- 推送 `v*` 标签（如 `git tag v1.2.1 && git push origin v1.2.1`）时自动发布 GitHub Release 并附带全量 APK 与 `komari-ios-unsigned.ipa`。
