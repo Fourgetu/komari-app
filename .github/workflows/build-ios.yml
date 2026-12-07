@@ -37,6 +37,18 @@ jobs:
       - name: Build iOS release (no codesign)
         run: flutter build ios --release --no-codesign
 
+      - name: Sync extension versions with Runner
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          SHORT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          for EXTENSION in "$APP"/PlugIns/*.appex; do
+            /usr/libexec/PlistBuddy \
+              -c "Set :CFBundleShortVersionString $SHORT_VERSION" \
+              -c "Set :CFBundleVersion $BUILD_VERSION" \
+              "$EXTENSION/Info.plist"
+          done
+
       - name: Embed entitlements with ldid (keeps App Group for TrollStore installs)
         run: |
           brew install ldid
@@ -76,6 +88,20 @@ jobs:
           ldid -e "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension" | grep -q TROLLTROLL
           ldid -e "$APP/PlugIns/KomariWidgetIntents.appex/KomariWidgetIntents" | grep -q group.com.komari.komariApp
           ldid -e "$APP/PlugIns/KomariWidgetIntents.appex/KomariWidgetIntents" | grep -q TROLLTROLL
+
+      - name: Verify extension versions match Runner
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          SHORT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          for EXTENSION in "$APP"/PlugIns/*.appex; do
+            EXTENSION_SHORT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$EXTENSION/Info.plist")
+            EXTENSION_BUILD_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$EXTENSION/Info.plist")
+            if [[ "$EXTENSION_SHORT_VERSION" != "$SHORT_VERSION" || "$EXTENSION_BUILD_VERSION" != "$BUILD_VERSION" ]]; then
+              echo "::error::$EXTENSION version $EXTENSION_SHORT_VERSION ($EXTENSION_BUILD_VERSION) does not match Runner $SHORT_VERSION ($BUILD_VERSION)"
+              exit 1
+            fi
+          done
 
       - name: Package unsigned IPA
         run: |
