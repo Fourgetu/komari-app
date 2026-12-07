@@ -18,6 +18,7 @@ Future<bool?> showSiteEditorSheet(
   AuthMode? initialAuthMode,
 }) {
   return showModalBottomSheet<bool>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

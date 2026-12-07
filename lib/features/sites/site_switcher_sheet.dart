@@ -10,6 +10,7 @@ import 'site_editor_sheet.dart';
 /// Quick bottom sheet for switching, editing, or adding multiple Komari instances.
 Future<void> showSiteSwitcherSheet(BuildContext context) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,

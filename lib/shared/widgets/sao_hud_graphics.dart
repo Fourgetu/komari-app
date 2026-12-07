@@ -140,7 +140,7 @@ class HudCarrierBars extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: loss >= 25
                             ? p.danger
-                            : (loss >= 8 ? p.warning : p.brand),
+                            : (loss >= 8 ? p.warning : p.meterOk),
                         borderRadius: BorderRadius.circular(2.5),
                       ),
                     ),
@@ -447,9 +447,9 @@ class SegmentedBlockBar extends StatelessWidget {
     final p = context.sao;
     final clamped = percent.clamp(0.0, 100.0);
     final primary = activeColor ??
-        (clamped >= 90 ? p.danger : (clamped >= 75 ? p.warning : p.brand));
+        (clamped >= 90 ? p.danger : (clamped >= 75 ? p.warning : p.meterOk));
     final bright = secondaryColor ??
-        (clamped >= 90 ? p.danger : (clamped >= 75 ? p.warning : p.brandBright));
+        (clamped >= 90 ? p.danger : (clamped >= 75 ? p.warning : p.meterOkBright));
 
     return SizedBox(
       height: height,
@@ -534,10 +534,10 @@ class VitalTrackBar extends StatelessWidget {
     final p = context.sao;
     final clamped = percent.clamp(0.0, 100.0);
     final endColor = color ??
-        (clamped >= 88 ? p.danger : (clamped >= 70 ? p.warning : p.brand));
+        (clamped >= 88 ? p.danger : (clamped >= 70 ? p.warning : p.meterOk));
     final startColor = color != null
         ? color!.withValues(alpha: 0.75)
-        : (clamped >= 88 ? p.danger : (clamped >= 70 ? p.warning : p.brandBright));
+        : (clamped >= 88 ? p.danger : (clamped >= 70 ? p.warning : p.meterOkBright));
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(999),

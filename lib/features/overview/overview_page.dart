@@ -588,6 +588,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   void _showExpiringSheet(BuildContext context, List<NodeBundle> expiring) {
     final p = context.sao;
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       backgroundColor: p.card,
@@ -595,7 +596,12 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          24 + MediaQuery.viewPaddingOf(ctx).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -664,6 +670,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
       ..sort((a, b) => b.score.compareTo(a.score));
 
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       backgroundColor: p.card,
@@ -671,7 +678,12 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          24 + MediaQuery.viewPaddingOf(ctx).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -770,6 +782,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     final sym = KomariFormatters.currencySymbol(targetCurrency);
 
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       backgroundColor: p.card,
@@ -777,7 +790,12 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          24 + MediaQuery.viewPaddingOf(ctx).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -992,7 +1010,7 @@ class _ClusterStatusCard extends StatelessWidget {
                     label: cluster.offlineCount == 0 && cluster.totalCount > 0
                         ? '状态健康'
                         : (cluster.totalCount == 0 ? '无节点' : '部分离线'),
-                    color: cluster.offlineCount == 0 ? p.brand : p.danger,
+                    color: cluster.offlineCount == 0 ? p.statusOk : p.danger,
                     showDot: true,
                     fontSize: 10,
                     padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3),

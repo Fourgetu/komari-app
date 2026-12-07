@@ -9,6 +9,7 @@ import 'sao_widgets.dart';
 /// all 6 built-in native skins, Light/Dark mode, and server-theme auto-match.
 Future<void> showSkinPickerSheet(BuildContext context) {
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,

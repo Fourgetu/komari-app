@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../app/theme/sao_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -24,6 +24,84 @@ class ChartSeriesData {
   final bool fill;
 }
 
+/// "Nice" axis scale: round tick steps (1 / 2 / 2.5 / 5 × 10ⁿ) so labels read
+/// as `0 · 200 MB · 400 MB` instead of `151.4 MB · 302.7 MB`.
+///
+/// With [binary] the step is picked inside the matching 1024-based unit so
+/// byte values land on round KB / MB / GB labels.
+({double max, double interval}) niceChartAxis(
+  double dataMax, {
+  double? fixedMax,
+  bool binary = false,
+  int targetTicks = 4,
+}) {
+  final top = fixedMax ?? (dataMax <= 0 ? 1.0 : dataMax * 1.12);
+  final raw = top / targetTicks;
+  if (raw <= 0 || raw.isNaN || raw.isInfinite) {
+    return (max: top <= 0 ? 1.0 : top, interval: top <= 0 ? 1.0 : top);
+  }
+  // Pick the 1024-based unit from the axis top (not the step) so a 1.9 GB
+  // axis ticks in GB (0.5 / 1 / 1.5 GB) instead of mixing `1000 MB` + `1.5 GB`.
+  var unit = 1.0;
+  if (binary) {
+    while (top / unit >= 1024) {
+      unit *= 1024;
+    }
+  }
+  final scaled = raw / unit;
+  final mag = math.pow(10, (math.log(scaled) / math.ln10).floor()).toDouble();
+  final norm = scaled / mag;
+  final nice = norm <= 1
+      ? 1.0
+      : norm <= 2
+          ? 2.0
+          : norm <= 2.5
+              ? 2.5
+              : norm <= 5
+                  ? 5.0
+                  : 10.0;
+  final step = nice * mag * unit;
+  final max = fixedMax ?? step * (top / step - 1e-9).ceil();
+  return (max: max, interval: step);
+}
+
+/// Whether a Y label at [v] should be hidden: fl_chart always draws a label at
+/// the axis max even when it is not on the tick grid, which then crowds the
+/// tick right below it.
+bool _isCrowdedAxisMax(double v, double min, double max, double interval) {
+  if ((v - max).abs() > interval * 1e-6) return false;
+  final remainder = (max - min) % interval;
+  if (remainder < interval * 1e-6 || interval - remainder < interval * 1e-6) {
+    return false;
+  }
+  return remainder < interval * 0.6;
+}
+
+/// Drops a redundant trailing `.0` (e.g. `200.0 MB` → `200 MB`) on axis ticks.
+String _trimAxisLabel(String s) =>
+    s.replaceFirstMapped(RegExp(r'(\d+)\.0+(?=\D|$)'), (m) => m[1]!);
+
+/// Width needed for the widest Y-axis label so labels never wrap.
+double _axisReservedWidth(Iterable<String> labels, TextStyle style) {
+  var widest = 0.0;
+  for (final l in labels) {
+    final tp = TextPainter(
+      text: TextSpan(text: l, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    if (tp.width > widest) widest = tp.width;
+  }
+  return (widest + 10).clamp(28.0, 72.0);
+}
+
+/// Time-axis labels are only drawn for interior ticks: the first/last positions
+/// sit on the chart edge where fl_chart centres (and clips / overlaps) them.
+bool _isEdgeTimeTick(double v, double minX, double maxX) {
+  final span = maxX - minX;
+  return (v - minX).abs() < span * 0.04 || (maxX - v).abs() < span * 0.12;
+}
+
 /// Interactive SAO-styled time-series chart card backed by `fl_chart`.
 class LoadChartCard extends StatelessWidget {
   const LoadChartCard({
@@ -36,6 +114,7 @@ class LoadChartCard extends StatelessWidget {
     this.fixedMaxY,
     this.subtitle,
     this.isMultiDay = false,
+    this.binaryUnits = false,
   });
 
   final String title;
@@ -46,6 +125,9 @@ class LoadChartCard extends StatelessWidget {
   final double minY;
   final double? fixedMaxY;
   final bool isMultiDay;
+
+  /// Values are bytes (or bytes/s): pick 1024-based round ticks.
+  final bool binaryUnits;
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +164,24 @@ class LoadChartCard extends StatelessWidget {
       if (pt.value > dataMaxY) dataMaxY = pt.value;
     }
     if (maxX <= minX) maxX = minX + 60000;
-    final maxY = fixedMaxY ?? (dataMaxY <= minY ? minY + 1 : dataMaxY * 1.18);
-    final yInterval = math.max((maxY - minY) / 3.0, 0.0001);
+    final axis = fixedMaxY == 100
+        ? (max: 100.0, interval: 25.0)
+        : niceChartAxis(
+            dataMaxY - minY,
+            fixedMax: fixedMaxY == null ? null : fixedMaxY! - minY,
+            binary: binaryUnits,
+          );
+    final maxY = minY + axis.max;
+    final yInterval = math.max(axis.interval, 0.0001);
+    final axisStyle = TextStyle(fontSize: 10, color: p.textMuted, height: 1.1);
+    String yLabel(double v) => _trimAxisLabel(formatY(v));
+    final yReserved = _axisReservedWidth(
+      [
+        for (var v = minY; v <= maxY + yInterval * 1e-6; v += yInterval) yLabel(v),
+        yLabel(maxY),
+      ],
+      axisStyle,
+    );
     final timeFmt = isMultiDay ? DateFormat('MM/dd HH:mm') : DateFormat('HH:mm');
 
     return SaoCard(
@@ -147,18 +245,20 @@ class LoadChartCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 48,
+                      reservedSize: yReserved,
                       interval: yInterval,
                       getTitlesWidget: (v, meta) {
-                        if (v > maxY * 0.99 && fixedMaxY == null) {
+                        if (_isCrowdedAxisMax(v, minY, maxY, yInterval)) {
                           return const SizedBox.shrink();
                         }
                         return Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: Text(
-                            formatY(v),
+                            yLabel(v),
+                            maxLines: 1,
+                            softWrap: false,
                             textAlign: TextAlign.right,
-                            style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                            style: axisStyle,
                           ),
                         );
                       },
@@ -170,7 +270,7 @@ class LoadChartCard extends StatelessWidget {
                       reservedSize: 22,
                       interval: (maxX - minX) / 3.0,
                       getTitlesWidget: (v, meta) {
-                        if ((v - minX).abs() < (maxX - minX) * 0.04) {
+                        if (_isEdgeTimeTick(v, minX, maxX)) {
                           return const SizedBox.shrink();
                         }
                         final dt = DateTime.fromMillisecondsSinceEpoch(v.round()).toLocal();
@@ -178,7 +278,9 @@ class LoadChartCard extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 5),
                           child: Text(
                             timeFmt.format(dt),
-                            style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: axisStyle,
                           ),
                         );
                       },
@@ -385,8 +487,11 @@ class PingMultiLineChart extends StatelessWidget {
     }
 
     if (maxX <= minX) maxX = minX + 60000;
-    final topY = (maxY * 1.16).clamp(10.0, 99999.0);
-    final yInterval = math.max(topY / 4.0, 1.0);
+    final axis = niceChartAxis(maxY.clamp(10.0, 99999.0));
+    final topY = axis.max;
+    final yInterval = math.max(axis.interval, 1.0);
+    final axisStyle = TextStyle(fontSize: 10, color: p.textMuted, height: 1.1);
+    final yReserved = _axisReservedWidth(['${topY.round()} ms'], axisStyle);
     final timeFmt = isMultiDay ? DateFormat('MM/dd HH:mm') : DateFormat('HH:mm');
 
     return SizedBox(
@@ -415,14 +520,16 @@ class PingMultiLineChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 48,
+                reservedSize: yReserved,
                 interval: yInterval,
                 getTitlesWidget: (v, _) => Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: Text(
                     '${v.round()} ms',
+                    maxLines: 1,
+                    softWrap: false,
                     textAlign: TextAlign.right,
-                    style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                    style: axisStyle,
                   ),
                 ),
               ),
@@ -433,7 +540,7 @@ class PingMultiLineChart extends StatelessWidget {
                 reservedSize: 22,
                 interval: (maxX - minX) / 3.0,
                 getTitlesWidget: (v, _) {
-                  if ((v - minX).abs() < (maxX - minX) * 0.04) {
+                  if (_isEdgeTimeTick(v, minX, maxX)) {
                     return const SizedBox.shrink();
                   }
                   final dt = DateTime.fromMillisecondsSinceEpoch(v.round()).toLocal();
@@ -441,7 +548,9 @@ class PingMultiLineChart extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
                       timeFmt.format(dt),
-                      style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: axisStyle,
                     ),
                   );
                 },
