@@ -124,14 +124,9 @@ class _KomariShell extends ConsumerWidget {
     final server = ref.watch(activeServerProvider);
     final cluster = ref.watch(clusterProvider);
     final settings = ref.watch(settingsProvider);
-    final visible = cluster.me.isAdmin ? [0, 1, 2, 3] : [0, 1, 3];
-    var selectedIndex = visible.indexOf(shell.currentIndex);
-    if (selectedIndex < 0) {
-      selectedIndex = 0;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) shell.goBranch(0);
-      });
-    }
+    final showAdmin = cluster.me.isAdmin || shell.currentIndex == 2;
+    final visible = showAdmin ? [0, 1, 2, 3] : [0, 1, 3];
+    final selectedIndex = visible.indexOf(shell.currentIndex);
 
     final title = cluster.publicInfo?.sitename.isNotEmpty == true
         ? cluster.publicInfo!.sitename
