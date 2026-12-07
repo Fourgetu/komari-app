@@ -590,6 +590,12 @@ class ClusterNotifier extends Notifier<ClusterState> {
           needsAuth: true,
           errorMessage: '该站点已开启私有模式，请登录后查看监控数据',
         );
+        unawaited(
+          _syncWidgets(
+            server,
+            state.copyWith(nodes: const [], statuses: const {}),
+          ),
+        );
         return;
       }
 

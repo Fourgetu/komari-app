@@ -1,45 +1,6 @@
 import SwiftUI
 import WidgetKit
 
-private let kKomariAppGroupId = "group.com.komari.komariApp"
-
-private struct KomariWidgetStore {
-    let hasGroupContainer: Bool
-    private let snapshot: [String: Any]
-    private let defaults: UserDefaults?
-
-    init() {
-        let containerURL = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: kKomariAppGroupId)
-        hasGroupContainer = containerURL != nil
-        let defaults = UserDefaults(suiteName: kKomariAppGroupId)
-        let loadedSnapshot: [String: Any]
-        if let snapshotURL = containerURL?.appendingPathComponent("komari_widget.json"),
-           let data = try? Data(contentsOf: snapshotURL),
-           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            loadedSnapshot = json
-        } else {
-            loadedSnapshot = [:]
-        }
-        let defaultsWrittenAt = defaults?.string(forKey: "snapshot_written_at") ?? ""
-        let snapshotWrittenAt = loadedSnapshot["snapshot_written_at"] as? String ?? ""
-        snapshot = defaultsWrittenAt > snapshotWrittenAt ? [:] : loadedSnapshot
-        self.defaults = defaults
-    }
-
-    func string(forKey key: String) -> String? {
-        (snapshot[key] as? String) ?? defaults?.string(forKey: key)
-    }
-
-    func integer(forKey key: String) -> Int? {
-        (snapshot[key] as? Int) ?? defaults?.integer(forKey: key)
-    }
-
-    func bool(forKey key: String) -> Bool? {
-        (snapshot[key] as? Bool) ?? defaults?.bool(forKey: key)
-    }
-}
-
 // MARK: - Shared Palette & iOS 15+ Background Compatibility
 
 private struct SaoWidgetPalette {
@@ -288,20 +249,68 @@ struct NodeStatusEntry: TimelineEntry {
     )
 }
 
-struct NodeStatusProvider: TimelineProvider {
+struct NodeStatusProvider: IntentTimelineProvider {
     func placeholder(in context: Context) -> NodeStatusEntry {
         .placeholder
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (NodeStatusEntry) -> Void) {
-        completion(context.isPreview ? .placeholder : .loadFromDefaults())
+    func getSnapshot(
+        for configuration: SelectNodeIntent,
+        in context: Context,
+        completion: @escaping (NodeStatusEntry) -> Void
+    ) {
+        completion(context.isPreview ? .placeholder : entry(for: configuration))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<NodeStatusEntry>) -> Void) {
+    func getTimeline(
+        for configuration: SelectNodeIntent,
+        in context: Context,
+        completion: @escaping (Timeline<NodeStatusEntry>) -> Void
+    ) {
         let now = Date()
-        let entry = NodeStatusEntry.loadFromDefaults(date: now)
+        let entry = entry(for: configuration, date: now)
         let nextUpdate = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+    }
+
+    private func entry(
+        for configuration: SelectNodeIntent,
+        date: Date = Date()
+    ) -> NodeStatusEntry {
+        let store = KomariWidgetStore()
+        guard let uuid = configuration.node?.identifier else {
+            return .loadFromDefaults(date: date)
+        }
+
+        if let node = store.nodes().first(where: { $0["uuid"] as? String == uuid }) {
+            return NodeStatusEntry(
+                date: date,
+                uuid: uuid,
+                name: node["name"] as? String ?? configuration.node?.displayString ?? "未找到",
+                status: node["status"] as? String ?? "离线",
+                online: node["online"] as? Bool ?? false,
+                cpuText: node["cpu_text"] as? String ?? "--",
+                cpuInt: node["cpu_int"] as? Int ?? 0,
+                ramText: node["ram_text"] as? String ?? "--",
+                ramInt: node["ram_int"] as? Int ?? 0,
+                speed: node["speed"] as? String ?? "节点当前离线",
+                updated: store.string(forKey: "node_updated") ?? "--:--"
+            )
+        }
+
+        return NodeStatusEntry(
+            date: date,
+            uuid: "",
+            name: configuration.node?.displayString ?? "未找到",
+            status: "未找到",
+            online: false,
+            cpuText: "--",
+            cpuInt: 0,
+            ramText: "--",
+            ramInt: 0,
+            speed: "节点不在当前站点",
+            updated: store.string(forKey: "node_updated") ?? "--:--"
+        )
     }
 }
 
@@ -384,11 +393,15 @@ struct NodeStatusWidget: Widget {
     let kind: String = "NodeStatusWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: NodeStatusProvider()) { entry in
+        IntentConfiguration(
+            kind: kind,
+            intent: SelectNodeIntent.self,
+            provider: NodeStatusProvider()
+        ) { entry in
             NodeStatusWidgetView(entry: entry)
         }
         .configurationDisplayName("Komari 单节点状态")
-        .description("实时监控指定服务器的 CPU、内存与网络速率，点击直达详情。")
+        .description("实时监控指定服务器的 CPU、内存与网络速率；长按「编辑小组件」可选择节点。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

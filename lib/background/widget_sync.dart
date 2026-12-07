@@ -155,7 +155,19 @@ class KomariWidgetSync {
       'cluster_expiry': expiringCount > 0 ? '$expiringCount 台临期' : '状态健康',
       'cluster_updated': '更新 $updatedStr',
       'snapshot_written_at': writtenAt.toIso8601String(),
+      'nodes_json': jsonEncode(bundles.map(_nodeFields).toList()),
     };
+
+    if (bundles.isEmpty) {
+      payload.addAll({
+        'cluster_online': '暂无节点数据',
+        'cluster_offline_count': 0,
+        'cluster_cpu': '--',
+        'cluster_cpu_int': 0,
+        'cluster_speed': '--',
+        'cluster_expiry': '暂无数据',
+      });
+    }
 
     // Single-node widget keys (use pinned node when matching active server, else first node)
     NodeBundle? target;
@@ -169,30 +181,45 @@ class KomariWidgetSync {
     target ??= bundles.isNotEmpty ? bundles.first : null;
 
     if (target != null) {
-      final st = target.status;
-      final cpuPct = target.isOnline ? target.cpu : 0.0;
-      final ramPct = target.isOnline ? target.ramPct : 0.0;
+      for (final entry in _nodeFields(target).entries) {
+        payload['node_${entry.key}'] = entry.value;
+      }
+      payload['node_updated'] = updatedStr;
+    } else {
       payload.addAll({
-        'node_uuid': target.info.uuid,
-        'node_name': '${target.info.flagEmoji} ${target.info.name}',
-        'node_status': target.isOnline ? '在线' : '离线',
-        'node_online': target.isOnline,
-        'node_cpu_text': target.isOnline
-            ? '${cpuPct.toStringAsFixed(0)}%'
-            : '--',
-        'node_cpu_int': cpuPct.round().clamp(0, 100).toInt(),
-        'node_ram_text': target.isOnline
-            ? '${ramPct.toStringAsFixed(0)}%'
-            : '--',
-        'node_ram_int': ramPct.round().clamp(0, 100).toInt(),
-        'node_speed': target.isOnline
-            ? '↑ ${KomariFormatters.formatCompactSpeed(st?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(st?.netIn)}'
-            : '节点当前离线',
+        'node_uuid': '',
+        'node_name': '未绑定节点',
+        'node_status': '待机',
+        'node_online': false,
+        'node_cpu_text': '--',
+        'node_cpu_int': 0,
+        'node_ram_text': '--',
+        'node_ram_int': 0,
+        'node_speed': '暂无节点数据',
         'node_updated': updatedStr,
       });
     }
 
     return payload;
+  }
+
+  static Map<String, Object> _nodeFields(NodeBundle bundle) {
+    final status = bundle.status;
+    final cpuPct = bundle.isOnline ? bundle.cpu : 0.0;
+    final ramPct = bundle.isOnline ? bundle.ramPct : 0.0;
+    return {
+      'uuid': bundle.info.uuid,
+      'name': '${bundle.info.flagEmoji} ${bundle.info.name}',
+      'status': bundle.isOnline ? '在线' : '离线',
+      'online': bundle.isOnline,
+      'cpu_text': bundle.isOnline ? '${cpuPct.toStringAsFixed(0)}%' : '--',
+      'cpu_int': cpuPct.round().clamp(0, 100).toInt(),
+      'ram_text': bundle.isOnline ? '${ramPct.toStringAsFixed(0)}%' : '--',
+      'ram_int': ramPct.round().clamp(0, 100).toInt(),
+      'speed': bundle.isOnline
+          ? '↑ ${KomariFormatters.formatCompactSpeed(status?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(status?.netIn)}'
+          : '节点当前离线',
+    };
   }
 
   static Future<Map<String, Object?>> diagnose() async {

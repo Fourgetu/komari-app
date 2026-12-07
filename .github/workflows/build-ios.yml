@@ -49,6 +49,14 @@ jobs:
             "$WIDGET_ENT"
           ldid -S"$WIDGET_ENT" \
             "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension"
+          INTENTS_ENT="$RUNNER_TEMP/intents-trollstore.entitlements"
+          cp ios/KomariWidgetIntents/KomariWidgetIntents.entitlements "$INTENTS_ENT"
+          /usr/libexec/PlistBuddy \
+            -c "Add :application-identifier string TROLLTROLL.*" \
+            -c "Add :com.apple.developer.team-identifier string TROLLTROLL" \
+            "$INTENTS_ENT"
+          ldid -S"$INTENTS_ENT" \
+            "$APP/PlugIns/KomariWidgetIntents.appex/KomariWidgetIntents"
           # Same fallback keys TrollStore applies to entitlement-less apps, so existing
           # Keychain items (API keys / session tokens) stay readable after upgrading.
           ENT="$RUNNER_TEMP/runner-trollstore.entitlements"
@@ -66,6 +74,8 @@ jobs:
           ldid -e "$APP/Runner" | grep -q TROLLTROLL
           ldid -e "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension" | grep -q group.com.komari.komariApp
           ldid -e "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension" | grep -q TROLLTROLL
+          ldid -e "$APP/PlugIns/KomariWidgetIntents.appex/KomariWidgetIntents" | grep -q group.com.komari.komariApp
+          ldid -e "$APP/PlugIns/KomariWidgetIntents.appex/KomariWidgetIntents" | grep -q TROLLTROLL
 
       - name: Package unsigned IPA
         run: |
