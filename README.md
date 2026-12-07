@@ -125,3 +125,7 @@ flutter build ios --release --no-codesign
 - [`build-android.yml`](.github/workflows/build-android.yml)：推送到 `android` 分支或向其提 PR 时，运行 `flutter analyze` / `flutter test`，并产出全架构与按 ABI 分包的 APK。
 - [`build-ios.yml`](.github/workflows/build-ios.yml)：推送到 `ios` 分支或向其提 PR 时，构建未签名的 `komari-ios-unsigned.ipa`。
 - 两个工作流都支持在 Actions 页面手动触发（`workflow_dispatch`）。
+
+## 致谢
+
+komari-app 是 [komari-monitor/komari](https://github.com/komari-monitor/komari) 的第三方客户端，感谢 Komari 的作者与所有贡献者，也感谢 [Linux.do](https://linux.do) 社区。
