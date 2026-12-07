@@ -907,17 +907,12 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
           ),
           const SizedBox(height: 10),
           // Carrier summary toggle pills (exact SAO style)
-          // Two pills per row on phones (one-per-row wasted half the card).
+          // Pills size to their content and flow naturally: a fixed two-per-row
+          // width truncated CJK carrier names ("福建…") on Android fonts.
           if (tasks.isNotEmpty)
-            LayoutBuilder(
-              builder: (context, c) {
-                final double? pillWidth =
-                    tasks.length > 1 && c.maxWidth < 520
-                        ? (c.maxWidth - 8) / 2
-                        : null;
-                return Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (var i = 0; i < tasks.length; i++)
                   Builder(
@@ -940,9 +935,8 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                           duration: const Duration(milliseconds: 140),
                           opacity: hidden ? 0.42 : 1.0,
                           child: Container(
-                            width: pillWidth,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
+                              horizontal: 8,
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
@@ -965,10 +959,10 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                                     shape: BoxShape.circle,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 5),
                                 Flexible(
                                   child: Text(
-                                    '${t.name} ',
+                                    t.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -978,6 +972,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 4),
                                 Text(
                                   latestVal > 0 ? '${latestVal.round()} ms' : '--',
                                   style: TextStyle(
@@ -986,7 +981,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                                     color: color,
                                   ),
                                 ),
-                                const SizedBox(width: 5),
+                                const SizedBox(width: 4),
                                 Text(
                                   '${t.loss.toStringAsFixed(1)}%',
                                   style: TextStyle(
@@ -1005,8 +1000,6 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                     },
                   ),
               ],
-                );
-              },
             ),
           const SizedBox(height: 14),
           if (_pingError != null && _pingResp.records.isEmpty)
