@@ -9,7 +9,9 @@ import '../../app/providers.dart';
 import '../../app/theme/sao_theme.dart';
 import '../../background/widget_sync.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/utils/node_provider_service.dart';
 import '../../data/models/komari_models.dart';
+import '../../shared/widgets/provider_detail_sheet.dart';
 import '../../shared/widgets/sao_hud_graphics.dart';
 import '../../shared/widgets/sao_widgets.dart';
 import 'metric_charts.dart';
@@ -63,6 +65,9 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
   NodeDailyTraffic? _todayTraffic;
   Timer? _liveRecentTimer;
   bool _sysExpanded = false;
+  String? _providerFingerprintKey;
+  int _providerSeq = 0;
+  NodeProviderMetadata? _providerMeta;
 
   @override
   void initState() {
@@ -78,6 +83,9 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
       _loadRecords = const [];
       _pingResp = const PingRecordsResponse(records: [], tasks: []);
       _todayTraffic = null;
+      _providerFingerprintKey = null;
+      _providerMeta = null;
+      _providerSeq++;
       _loadAll();
     }
   }
@@ -288,6 +296,76 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
     );
   }
 
+  String _providerFingerprint(NodeInfo info, bool allowGeo) => [
+    info.uuid,
+    info.name,
+    info.region,
+    info.tags,
+    info.group,
+    info.publicRemark,
+    info.remark,
+    if (allowGeo) info.ipv4,
+    if (allowGeo) info.ipv6,
+    allowGeo ? '1' : '0',
+  ].join('^_');
+
+  NodeProviderMetadata _syncProviderMetadata(
+    NodeInfo info, {
+    required bool allowGeoLookup,
+  }) {
+    final fp = _providerFingerprint(info, allowGeoLookup);
+    if (_providerFingerprintKey == fp && _providerMeta != null) {
+      return _providerMeta!;
+    }
+    final svc = ref.read(nodeProviderServiceProvider);
+    final instant = svc.buildInstantMetadata(
+      info,
+      allowGeoLookup: allowGeoLookup,
+    );
+    _providerFingerprintKey = fp;
+    _providerMeta = instant;
+    if (instant.loading) {
+      Future.microtask(
+        () => _resolveProvider(
+          info,
+          allowGeoLookup: allowGeoLookup,
+          expectedFp: fp,
+        ),
+      );
+    }
+    return instant;
+  }
+
+  Future<void> _resolveProvider(
+    NodeInfo info, {
+    required bool allowGeoLookup,
+    required String expectedFp,
+    bool forceRefresh = false,
+  }) async {
+    final seq = ++_providerSeq;
+    final svc = ref.read(nodeProviderServiceProvider);
+    if (forceRefresh && mounted) {
+      setState(() {
+        _providerMeta = svc.buildMetadata(
+          info,
+          geo: _providerMeta?.geo,
+          loading: true,
+          geoEnabled: allowGeoLookup,
+          hasPublicIp: NodeProviderService.publicIpsOf(info).isNotEmpty,
+        );
+      });
+    }
+    final resolved = await svc.resolveNode(
+      info,
+      allowGeoLookup: allowGeoLookup,
+      forceRefresh: forceRefresh,
+    );
+    if (!mounted || seq != _providerSeq || _providerFingerprintKey != expectedFp) {
+      return;
+    }
+    setState(() => _providerMeta = resolved);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
@@ -313,6 +391,10 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
     final info = bundle.info;
     final st = bundle.status;
     final isPinned = settings.pinnedWidgetNodeUuid == info.uuid;
+    final providerMeta = _syncProviderMetadata(
+      info,
+      allowGeoLookup: settings.enableIpGeoLookup,
+    );
     final daily = _todayTraffic ?? cluster.todayTraffic[info.uuid];
 
     return Scaffold(
@@ -409,6 +491,23 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                         onToggle: narrow
                             ? () => setState(() => _sysExpanded = !_sysExpanded)
                             : null,
+                        rowActions: {
+                          if (providerMeta.hasAnyInfo)
+                            '厂商': () => showNodeProviderSheet(
+                              context,
+                              node: info,
+                              metadata: providerMeta,
+                              onRefresh: () => _resolveProvider(
+                                info,
+                                allowGeoLookup: settings.enableIpGeoLookup,
+                                expectedFp: _providerFingerprint(
+                                  info,
+                                  settings.enableIpGeoLookup,
+                                ),
+                                forceRefresh: true,
+                              ),
+                            ),
+                        },
                         rows: [
                           (
                             'CPU',
@@ -423,6 +522,13 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                           ('操作系统', info.os.isEmpty ? '-' : info.os),
                           if (info.kernelVersion.isNotEmpty)
                             ('内核', info.kernelVersion),
+                          if (providerMeta.hasAnyInfo)
+                            (
+                              '厂商',
+                              providerMeta.displayLine.isEmpty
+                                  ? '-'
+                                  : providerMeta.displayLine,
+                            ),
                           if (info.ipv4.isNotEmpty) ('IPv4', info.ipv4),
                           if (info.publicRemark.isNotEmpty)
                             ('说明', info.publicRemark),
@@ -1073,6 +1179,7 @@ class _InfoPanel extends StatelessWidget {
     this.trailing,
     this.footer,
     this.valueColors = const {},
+    this.rowActions = const {},
     this.collapsed = false,
     this.summary,
     this.onToggle,
@@ -1085,6 +1192,9 @@ class _InfoPanel extends StatelessWidget {
 
   /// Optional emphasis colour per row key (e.g. an expired date in danger).
   final Map<String, Color> valueColors;
+
+  /// Optional tap callback per row key (renders a subtle chevron indicator).
+  final Map<String, VoidCallback> rowActions;
 
   /// When [onToggle] is set the panel is collapsible; while [collapsed] only
   /// the header and a one-line [summary] are shown.
@@ -1159,38 +1269,62 @@ class _InfoPanel extends StatelessWidget {
             if (!collapsed) ...[
               const SizedBox(height: 8),
               for (final (k, v) in rows)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3.2),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 66,
-                        child: Text(
-                          k,
-                          style: TextStyle(fontSize: 11.5, color: p.textMuted),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          v,
-                          textAlign: TextAlign.right,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: valueColors[k] ?? p.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _buildRow(p, k, v, rowActions[k]),
               ?footer,
             ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildRow(
+    SaoPalette p,
+    String k,
+    String v,
+    VoidCallback? onTap,
+  ) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3.2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 66,
+            child: Text(
+              k,
+              style: TextStyle(fontSize: 11.5, color: p.textMuted),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              v,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: valueColors[k] ?? p.textPrimary,
+              ),
+            ),
+          ),
+          if (onTap != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, top: 1),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 15,
+                color: p.textMuted,
+              ),
+            ),
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: content,
     );
   }
 }

@@ -10,6 +10,7 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.refreshSeconds = 3,
     this.compactCards = false,
+    this.enableIpGeoLookup = true,
     this.displayCurrency = 'CNY',
     this.expiryWarningDays = 14,
     this.backgroundAlertsEnabled = false,
@@ -35,6 +36,11 @@ class AppSettings {
   final ThemeMode themeMode;
   final int refreshSeconds;
   final bool compactCards;
+
+  /// When true, looks up public node IPs (visible in admin sessions) against
+  /// public HTTPS IP Geo APIs to resolve city, provider organization and ASN.
+  final bool enableIpGeoLookup;
+
   final String displayCurrency;
   final int expiryWarningDays;
 
@@ -58,6 +64,7 @@ class AppSettings {
     ThemeMode? themeMode,
     int? refreshSeconds,
     bool? compactCards,
+    bool? enableIpGeoLookup,
     String? displayCurrency,
     int? expiryWarningDays,
     bool? backgroundAlertsEnabled,
@@ -77,6 +84,7 @@ class AppSettings {
       themeMode: themeMode ?? this.themeMode,
       refreshSeconds: refreshSeconds ?? this.refreshSeconds,
       compactCards: compactCards ?? this.compactCards,
+      enableIpGeoLookup: enableIpGeoLookup ?? this.enableIpGeoLookup,
       displayCurrency: displayCurrency ?? this.displayCurrency,
       expiryWarningDays: expiryWarningDays ?? this.expiryWarningDays,
       backgroundAlertsEnabled:
@@ -100,6 +108,7 @@ class AppSettings {
     'themeMode': themeMode.name,
     'refreshSeconds': refreshSeconds,
     'compactCards': compactCards,
+    'enableIpGeoLookup': enableIpGeoLookup,
     'displayCurrency': displayCurrency,
     'expiryWarningDays': expiryWarningDays,
     'backgroundAlertsEnabled': backgroundAlertsEnabled,
@@ -126,6 +135,7 @@ class AppSettings {
       themeMode: mode,
       refreshSeconds: (json['refreshSeconds'] as num?)?.toInt().clamp(1, 60) ?? 3,
       compactCards: json['compactCards'] == true,
+      enableIpGeoLookup: json['enableIpGeoLookup'] != false,
       displayCurrency: (json['displayCurrency'] ?? 'CNY').toString(),
       expiryWarningDays:
           (json['expiryWarningDays'] as num?)?.toInt().clamp(1, 90) ?? 14,
