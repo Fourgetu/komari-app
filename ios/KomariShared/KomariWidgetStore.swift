@@ -83,6 +83,16 @@ struct KomariWidgetStore {
         (snapshot[key] as? Int) ?? defaults?.integer(forKey: key)
     }
 
+    func double(forKey key: String) -> Double? {
+        if let value = snapshot[key] as? NSNumber {
+            return value.doubleValue
+        }
+        if let value = defaults?.object(forKey: key) as? NSNumber {
+            return value.doubleValue
+        }
+        return nil
+    }
+
     func bool(forKey key: String) -> Bool? {
         (snapshot[key] as? Bool) ?? defaults?.bool(forKey: key)
     }

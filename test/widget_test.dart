@@ -60,6 +60,7 @@ void main() {
         uuid: 'node-1',
         name: 'Tokyo-01',
         region: 'JP',
+        cpuCores: 8,
         memTotal: 1024,
         diskTotal: 4096,
       );
@@ -67,6 +68,7 @@ void main() {
         uuid: 'node-2',
         name: 'Los-Angeles',
         region: 'US',
+        cpuCores: 4,
         memTotal: 2048,
         diskTotal: 8192,
       );
@@ -87,10 +89,18 @@ void main() {
             cpu: 12,
             ram: 512,
             ramTotal: 1024,
+            swap: 128,
+            swapTotal: 0,
+            load1: 2.5,
+            load5: 1.5,
+            load15: 0.5,
             disk: 2048,
             diskTotal: 4096,
             netIn: 100,
             netOut: 200,
+            netTotalUp: 1000,
+            netTotalDown: 2000,
+            uptime: 172800,
           ),
           secondNode.uuid: NodeStatus(
             uuid: secondNode.uuid,
@@ -115,7 +125,17 @@ void main() {
           'cluster_offline_count',
           'cluster_cpu',
           'cluster_cpu_int',
+          'cluster_online_int',
+          'cluster_ram_int',
+          'cluster_swap_int',
+          'cluster_disk_int',
           'cluster_speed',
+          'cluster_up_speed',
+          'cluster_down_speed',
+          'cluster_up_total',
+          'cluster_down_total',
+          'cluster_count_text',
+          'cluster_time',
           'cluster_expiry',
           'cluster_updated',
           'node_uuid',
@@ -126,6 +146,17 @@ void main() {
           'node_cpu_int',
           'node_ram_text',
           'node_ram_int',
+          'node_swap_int',
+          'node_disk_int',
+          'node_load1',
+          'node_load5',
+          'node_load15',
+          'node_cores',
+          'node_up_speed',
+          'node_down_speed',
+          'node_up_total',
+          'node_down_total',
+          'node_uptime_days',
           'node_speed',
           'node_updated',
           'snapshot_written_at',
@@ -133,9 +164,22 @@ void main() {
         ]),
       );
       expect(payload['node_name'], '${node.flagEmoji} ${node.name}');
-      final serializedNodes =
-          (jsonDecode(payload['nodes_json']! as String) as List<dynamic>)
-              .cast<Map<String, dynamic>>();
+      expect(payload['node_swap_int'], 0);
+      expect(payload['node_disk_int'], 50);
+      expect(payload['node_load1'], 2.5);
+      expect(payload['node_cores'], 8);
+      expect(payload['node_up_total'], '1000 B');
+      expect(payload['node_uptime_days'], 2);
+      expect(payload['cluster_online_int'], 50);
+      expect(payload['cluster_ram_int'], 50);
+      expect(payload['cluster_swap_int'], 0);
+      expect(payload['cluster_disk_int'], 50);
+      expect(payload['cluster_up_total'], '1000 B');
+      expect(payload['cluster_down_total'], '1.95 KB');
+      expect(payload['cluster_count_text'], '1 / 2');
+      final serializedNodes = (jsonDecode(
+        payload['nodes_json']! as String,
+      ) as List<dynamic>).cast<Map<String, dynamic>>();
       expect(
         serializedNodes.map((fields) => [fields['uuid'], fields['name']]),
         [
@@ -143,6 +187,9 @@ void main() {
           [secondNode.uuid, '${secondNode.flagEmoji} ${secondNode.name}'],
         ],
       );
+      expect(serializedNodes[0]['swap_int'], 0);
+      expect(serializedNodes[0]['load1'], 2.5);
+      expect(serializedNodes[1]['up_speed'], '--');
       expect(
         DateTime.tryParse(payload['snapshot_written_at']! as String),
         isNotNull,
@@ -167,6 +214,15 @@ void main() {
       expect(payload['node_uuid'], '');
       expect(payload['cluster_online'], '暂无节点数据');
       expect(payload['cluster_expiry'], '暂无数据');
+      expect(payload['node_swap_int'], 0);
+      expect(payload['node_disk_int'], 0);
+      expect(payload['node_load1'], 0.0);
+      expect(payload['node_cores'], 0);
+      expect(payload['node_up_speed'], '--');
+      expect(payload['cluster_online_int'], 0);
+      expect(payload['cluster_ram_int'], 0);
+      expect(payload['cluster_up_total'], '--');
+      expect(payload['cluster_down_speed'], '--');
     });
   });
 
