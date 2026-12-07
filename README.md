@@ -30,16 +30,18 @@
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/ios/widgets.webp" width="200" alt="iOS 桌面小组件"></td>
-    <td align="center"><img src="docs/screenshots/ios/overview.webp" width="200" alt="iOS 监控总览"></td>
-    <td align="center"><img src="docs/screenshots/ios/overview-dark.webp" width="200" alt="iOS 监控总览（深色）"></td>
-    <td align="center"><img src="docs/screenshots/ios/node-detail.webp" width="200" alt="iOS 节点详情图表"></td>
+    <td align="center"><img src="docs/screenshots/ios/widgets.webp" width="160" alt="iOS 桌面小组件"></td>
+    <td align="center"><img src="docs/screenshots/ios/overview.webp" width="160" alt="iOS 监控总览"></td>
+    <td align="center"><img src="docs/screenshots/ios/server-cards.webp" width="160" alt="iOS 服务器卡片"></td>
+    <td align="center"><img src="docs/screenshots/ios/node-detail.webp" width="160" alt="iOS 节点详情图表"></td>
+    <td align="center"><img src="docs/screenshots/ios/overview-dark.webp" width="160" alt="iOS 监控总览（深色）"></td>
   </tr>
   <tr>
     <td align="center">桌面小组件（单节点 / 集群）</td>
     <td align="center">监控总览</td>
-    <td align="center">监控总览（深色）</td>
+    <td align="center">服务器卡片 · 三网延迟与丢包</td>
     <td align="center">节点详情 · 负载图表</td>
+    <td align="center">监控总览（深色）</td>
   </tr>
 </table>
 
