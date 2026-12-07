@@ -179,6 +179,7 @@ void main() {
           'cluster_up_total',
           'cluster_down_total',
           'cluster_count_text',
+          'cluster_total_count',
           'cluster_time',
           'cluster_ping_json',
           'cluster_expiry',
@@ -225,6 +226,7 @@ void main() {
       expect(payload['cluster_up_total'], '1.95 KB');
       expect(payload['cluster_down_total'], '3.91 KB');
       expect(payload['cluster_count_text'], '1 / 2');
+      expect(payload['cluster_total_count'], 2);
       expect(payload['node_ping_avg_ms'], 121);
       expect(payload['node_ping_avg_loss'], 2.0);
       final expectedPingSamples = [
@@ -255,6 +257,38 @@ void main() {
         DateTime.tryParse(payload['snapshot_written_at']! as String),
         isNotNull,
       );
+    });
+
+    test('floors cluster online percentage', () {
+      final nodes = List.generate(
+        200,
+        (index) => NodeInfo(
+          uuid: 'node-$index',
+          name: 'Node $index',
+          region: 'US',
+          cpuCores: 1,
+          memTotal: 1024,
+          diskTotal: 1024,
+        ),
+      );
+      final statuses = {
+        for (final node in nodes.take(199))
+          node.uuid: NodeStatus(uuid: node.uuid, online: true),
+      };
+      final payload = KomariWidgetSync.buildPayload(
+        server: ServerProfile(
+          id: 'site-1',
+          name: 'Test site',
+          baseUrl: 'https://example.test',
+          createdAt: DateTime.utc(2026),
+        ),
+        siteTitle: 'Komari test',
+        nodes: nodes,
+        statuses: statuses,
+        settings: const AppSettings(),
+      );
+
+      expect(payload['cluster_online_int'], 99);
     });
 
     test('aggregates cluster ping tasks by online node count', () {
@@ -357,6 +391,7 @@ void main() {
       expect(payload['node_ping_avg_loss'], 0.0);
       expect(payload['cluster_online'], '暂无节点数据');
       expect(payload['cluster_expiry'], '暂无数据');
+      expect(payload['cluster_total_count'], 0);
       expect(payload['node_swap_int'], 0);
       expect(payload['node_disk_int'], 0);
       expect(payload['node_load1'], 0.0);

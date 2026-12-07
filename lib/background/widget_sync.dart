@@ -226,7 +226,7 @@ class KomariWidgetSync {
       'cluster_cpu_int': avgCpu.round().clamp(0, 100).toInt(),
       'cluster_online_int': totalCount == 0
           ? 0
-          : (onlineCount / totalCount * 100).round().clamp(0, 100).toInt(),
+          : (onlineCount * 100 ~/ totalCount).clamp(0, 100).toInt(),
       'cluster_ram_int': avgRam.round().clamp(0, 100).toInt(),
       'cluster_swap_int': avgSwap.round().clamp(0, 100).toInt(),
       'cluster_disk_int': avgDisk.round().clamp(0, 100).toInt(),
@@ -237,6 +237,7 @@ class KomariWidgetSync {
       'cluster_up_total': KomariFormatters.formatBytes(totalUp),
       'cluster_down_total': KomariFormatters.formatBytes(totalDown),
       'cluster_count_text': '$onlineCount / $totalCount',
+      'cluster_total_count': totalCount,
       'cluster_time': updatedStr,
       'cluster_ping_json': jsonEncode(clusterPings),
       'cluster_expiry': expiringCount > 0 ? '$expiringCount 台临期' : '状态健康',
@@ -261,6 +262,7 @@ class KomariWidgetSync {
         'cluster_up_total': '--',
         'cluster_down_total': '--',
         'cluster_count_text': '0 / 0',
+        'cluster_total_count': 0,
         'cluster_time': updatedStr,
         'cluster_ping_json': '[]',
         'cluster_expiry': '暂无数据',
