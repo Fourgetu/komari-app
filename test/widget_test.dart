@@ -101,6 +101,48 @@ void main() {
             netTotalUp: 1000,
             netTotalDown: 2000,
             uptime: 172800,
+            ping: {
+              '1': PingStat(
+                taskId: '1',
+                name: 'Tokyo',
+                latest: 41,
+                avg: 44,
+                tail: 0,
+                loss: 0.04,
+                min: 40,
+                max: 45,
+              ),
+              '2': PingStat(
+                taskId: '2',
+                name: 'Los Angeles',
+                latest: -1,
+                avg: 123,
+                tail: 0,
+                loss: 5.26,
+                min: 120,
+                max: 125,
+              ),
+              '3': PingStat(
+                taskId: '3',
+                name: 'Singapore',
+                latest: 0,
+                avg: 97,
+                tail: 0,
+                loss: 0.55,
+                min: 95,
+                max: 100,
+              ),
+              '4': PingStat(
+                taskId: '4',
+                name: 'Sydney',
+                latest: 200,
+                avg: 180,
+                tail: 0,
+                loss: 2.14,
+                min: 180,
+                max: 210,
+              ),
+            },
           ),
           secondNode.uuid: NodeStatus(
             uuid: secondNode.uuid,
@@ -136,6 +178,7 @@ void main() {
           'cluster_down_total',
           'cluster_count_text',
           'cluster_time',
+          'cluster_ping_json',
           'cluster_expiry',
           'cluster_updated',
           'node_uuid',
@@ -157,6 +200,9 @@ void main() {
           'node_up_total',
           'node_down_total',
           'node_uptime_days',
+          'node_ping_json',
+          'node_ping_avg_ms',
+          'node_ping_avg_loss',
           'node_speed',
           'node_updated',
           'snapshot_written_at',
@@ -177,6 +223,17 @@ void main() {
       expect(payload['cluster_up_total'], '1000 B');
       expect(payload['cluster_down_total'], '1.95 KB');
       expect(payload['cluster_count_text'], '1 / 2');
+      expect(payload['node_ping_avg_ms'], 121);
+      expect(payload['node_ping_avg_loss'], 2.0);
+      final expectedPingSamples = [
+        {'name': 'Tokyo', 'ms': 41, 'loss': 0.0},
+        {'name': 'Los Angeles', 'ms': 123, 'loss': 5.3},
+        {'name': 'Singapore', 'ms': -1, 'loss': 0.6},
+      ];
+      expect(
+        jsonDecode(payload['node_ping_json']! as String),
+        expectedPingSamples,
+      );
       final serializedNodes = (jsonDecode(
         payload['nodes_json']! as String,
       ) as List<dynamic>).cast<Map<String, dynamic>>();
@@ -190,10 +247,90 @@ void main() {
       expect(serializedNodes[0]['swap_int'], 0);
       expect(serializedNodes[0]['load1'], 2.5);
       expect(serializedNodes[1]['up_speed'], '--');
+      expect(serializedNodes[0]['ping'], expectedPingSamples);
+      expect(serializedNodes[1]['ping_avg_ms'], -1);
       expect(
         DateTime.tryParse(payload['snapshot_written_at']! as String),
         isNotNull,
       );
+    });
+
+    test('aggregates cluster ping tasks by online node count', () {
+      NodeInfo node(String uuid) => NodeInfo(
+        uuid: uuid,
+        name: uuid,
+        region: 'US',
+        cpuCores: 1,
+        memTotal: 1024,
+        diskTotal: 1024,
+      );
+
+      PingStat ping(String id, String name, int latest, int avg, double loss) =>
+          PingStat(
+            taskId: id,
+            name: name,
+            latest: latest,
+            avg: avg,
+            tail: 0,
+            loss: loss,
+            min: 0,
+            max: 0,
+          );
+
+      NodeStatus status(String uuid, bool online, Map<String, PingStat> ping) =>
+          NodeStatus(uuid: uuid, online: online, ping: ping);
+
+      final nodes = [node('node-a'), node('node-b'), node('node-offline')];
+      final payload = KomariWidgetSync.buildPayload(
+        server: ServerProfile(
+          id: 'site-1',
+          name: 'Test site',
+          baseUrl: 'https://example.test',
+          createdAt: DateTime.utc(2026),
+        ),
+        siteTitle: 'Komari test',
+        nodes: nodes,
+        statuses: {
+          'node-a': status('node-a', true, {
+            '1': ping('1', 'Task A', 100, 100, 1.1),
+            '2': ping('2', 'Task B', 200, 200, 3.1),
+            '3': ping('3', 'Task C', -1, 300, 5.4),
+            '4': ping('4', 'Task D', 50, 50, 9),
+          }),
+          'node-b': status('node-b', true, {
+            '1': ping('1', 'Task A', 150, 150, 2.9),
+            '2': ping('2', 'Task B', 250, 250, 4.9),
+            '3': ping('3', 'Task C', 0, 170, 6.6),
+          }),
+          'node-offline': status('node-offline', false, {
+            '4': ping('4', 'Task D', 80, 80, 1),
+          }),
+        },
+        settings: const AppSettings(),
+      );
+
+      final clusterPings = (jsonDecode(
+        payload['cluster_ping_json']! as String,
+      ) as List<dynamic>).cast<Map<String, dynamic>>();
+      expect(
+        clusterPings
+            .map((ping) => [ping['name'], ping['ms'], ping['loss']])
+            .toList(),
+        [
+          ['Task A', 125, 2.0],
+          ['Task B', 225, 4.0],
+          ['Task C', 300, 6.0],
+        ],
+      );
+      final nodesJson = (jsonDecode(
+        payload['nodes_json']! as String,
+      ) as List<dynamic>).cast<Map<String, dynamic>>();
+      final offlineNode = nodesJson.singleWhere(
+        (node) => node['uuid'] == 'node-offline',
+      );
+      final offlinePing =
+          (offlineNode['ping'] as List<dynamic>).single as Map<String, dynamic>;
+      expect(offlinePing['ms'], -1);
     });
 
     test('clears the selected node when the site has no nodes', () {
@@ -211,7 +348,11 @@ void main() {
       );
 
       expect(payload['nodes_json'], '[]');
+      expect(payload['cluster_ping_json'], '[]');
       expect(payload['node_uuid'], '');
+      expect(payload['node_ping_json'], '[]');
+      expect(payload['node_ping_avg_ms'], -1);
+      expect(payload['node_ping_avg_loss'], 0.0);
       expect(payload['cluster_online'], '暂无节点数据');
       expect(payload['cluster_expiry'], '暂无数据');
       expect(payload['node_swap_int'], 0);

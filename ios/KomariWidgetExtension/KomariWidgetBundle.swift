@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import WidgetKit
 import UIKit
@@ -39,7 +40,12 @@ private struct SaoWidgetPalette {
     static let upload = Color(red: 0.66, green: 0.33, blue: 0.97)
     static let download = green
 
-    static func ringColor(for value: Int) -> Color {
+    static func ringColor(for value: Int, higherIsBetter: Bool = false) -> Color {
+        if higherIsBetter {
+            if value == 100 { return green }
+            if value >= 80 { return orange }
+            return red
+        }
         if value < 70 { return green }
         if value < 90 { return orange }
         return red
@@ -51,6 +57,19 @@ private struct RingGauge: View {
     let value: Int
     let label: String
     let diameter: CGFloat
+    let higherIsBetter: Bool
+
+    init(
+        value: Int,
+        label: String,
+        diameter: CGFloat,
+        higherIsBetter: Bool = false
+    ) {
+        self.value = value
+        self.label = label
+        self.diameter = diameter
+        self.higherIsBetter = higherIsBetter
+    }
 
     var body: some View {
         let palette = SaoWidgetPalette.resolve(colorScheme)
@@ -65,7 +84,10 @@ private struct RingGauge: View {
                 Circle()
                     .trim(from: 0, to: CGFloat(value) / 100)
                     .stroke(
-                        SaoWidgetPalette.ringColor(for: value),
+                        SaoWidgetPalette.ringColor(
+                            for: value,
+                            higherIsBetter: higherIsBetter
+                        ),
                         style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
@@ -163,15 +185,15 @@ private struct NetCapsule: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(color)
             Text(speed)
-                .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
                 .foregroundColor(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text("·")
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .foregroundColor(color.opacity(0.75))
             Text(total)
-                .font(.system(size: 9, weight: .medium).monospacedDigit())
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .foregroundColor(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
@@ -180,6 +202,108 @@ private struct NetCapsule: View {
         .padding(.vertical, 4)
         .background(Capsule().fill(color.opacity(0.12)))
         .frame(maxWidth: .infinity)
+    }
+}
+
+struct LatencySample {
+    let name: String
+    let ms: Int
+    let loss: Double
+
+    init(name: String, ms: Int, loss: Double) {
+        self.name = name
+        self.ms = ms
+        self.loss = loss
+    }
+
+    static func fromJSON(_ json: String?) -> [LatencySample] {
+        guard let json, let data = json.data(using: .utf8),
+              let value = try? JSONSerialization.jsonObject(with: data) else {
+            return []
+        }
+        return fromValue(value)
+    }
+
+    static func fromValue(_ value: Any?) -> [LatencySample] {
+        guard let values = value as? [[String: Any]] else { return [] }
+        return values.compactMap { value in
+            guard let name = value["name"] as? String,
+                  let milliseconds = (value["ms"] as? NSNumber)?.intValue,
+                  let loss = (value["loss"] as? NSNumber)?.doubleValue else {
+                return nil
+            }
+            return LatencySample(name: name, ms: milliseconds, loss: loss)
+        }
+    }
+}
+
+private struct LatencyRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let samples: [LatencySample]
+
+    var body: some View {
+        let palette = SaoWidgetPalette.resolve(colorScheme)
+        if samples.isEmpty {
+            Text("暂无延迟数据")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(palette.textSecondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .top, spacing: 7) {
+                ForEach(0..<min(samples.count, 3), id: \.self) { index in
+                    cell(samples[index], palette: palette)
+                }
+            }
+        }
+    }
+
+    private func cell(
+        _ sample: LatencySample,
+        palette: SaoWidgetPalette
+    ) -> some View {
+        let color = latencyColor(sample.ms, palette: palette)
+        let fraction = sample.ms < 0
+            ? 0
+            : CGFloat(min(sample.ms, 300)) / 300
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 3) {
+                Text(sample.name)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(palette.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 1)
+                Text(sample.ms >= 0 ? "\(sample.ms)ms" : "--")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundColor(color)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(palette.trackBackground)
+                    Capsule()
+                        .fill(color)
+                        .frame(width: geometry.size.width * fraction)
+                }
+            }
+            .frame(height: 4)
+            if sample.loss >= 1 {
+                Text("丢包 \(Int(sample.loss.rounded()))%")
+                    .font(.system(size: 8, weight: .medium))
+                    .foregroundColor(palette.danger)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func latencyColor(_ milliseconds: Int, palette: SaoWidgetPalette) -> Color {
+        if milliseconds < 0 { return palette.textSecondary }
+        if milliseconds < 100 { return SaoWidgetPalette.green }
+        if milliseconds < 200 { return SaoWidgetPalette.orange }
+        return SaoWidgetPalette.red
     }
 }
 
@@ -226,6 +350,7 @@ struct ClusterOverviewEntry: TimelineEntry {
     let downTotal: String
     let time: String
     let expiry: String
+    let ping: [LatencySample]
 
     static func loadFromDefaults(date: Date = Date()) -> ClusterOverviewEntry {
         let store = KomariWidgetStore()
@@ -245,7 +370,10 @@ struct ClusterOverviewEntry: TimelineEntry {
             downTotal: store.string(forKey: "cluster_down_total") ?? "--",
             time: store.string(forKey: "cluster_time") ?? "--:--",
             expiry: store.string(forKey: "cluster_expiry")
-                ?? store.noDataMessage(fallback: "等待同步")
+                ?? store.noDataMessage(fallback: "等待同步"),
+            ping: LatencySample.fromJSON(
+                store.string(forKey: "cluster_ping_json")
+            )
         )
     }
 
@@ -265,6 +393,11 @@ struct ClusterOverviewEntry: TimelineEntry {
         downTotal: "782.93 GB",
         time: "19:06",
         expiry: "状态健康",
+        ping: [
+            LatencySample(name: "东京", ms: 42, loss: 0),
+            LatencySample(name: "洛杉矶", ms: 126, loss: 2),
+            LatencySample(name: "新加坡", ms: 88, loss: 0),
+        ]
     )
 }
 
@@ -297,8 +430,18 @@ struct ClusterOverviewWidgetView: View {
             : SaoWidgetPalette.green
 
         GeometryReader { geometry in
-            let diameter = min(43, max(30, (geometry.size.width - 36) / 5))
-            VStack(alignment: .leading, spacing: 4) {
+            let reservedHeight: CGFloat = entry.expiry == "状态健康" ? 105 : 115
+            let diameter = min(
+                43,
+                max(
+                    24,
+                    min(
+                        (geometry.size.width - 36) / 5,
+                        geometry.size.height - reservedHeight
+                    )
+                )
+            )
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 5) {
                     Text(entry.title)
                         .font(.system(size: 14, weight: .bold))
@@ -337,12 +480,14 @@ struct ClusterOverviewWidgetView: View {
                         }
                     }
                 }
+                Spacer(minLength: 2)
 
                 HStack(spacing: 1) {
                     RingGauge(
                         value: entry.onlineInt,
                         label: "在线",
-                        diameter: diameter
+                        diameter: diameter,
+                        higherIsBetter: true
                     )
                     RingGauge(value: entry.cpuInt, label: "CPU", diameter: diameter)
                     RingGauge(value: entry.ramInt, label: "内存", diameter: diameter)
@@ -350,6 +495,7 @@ struct ClusterOverviewWidgetView: View {
                     RingGauge(value: entry.diskInt, label: "磁盘", diameter: diameter)
                 }
                 .frame(height: diameter + 13)
+                Spacer(minLength: 2)
 
                 HStack(spacing: 6) {
                     NetCapsule(
@@ -363,6 +509,8 @@ struct ClusterOverviewWidgetView: View {
                         total: entry.downTotal
                     )
                 }
+                Spacer(minLength: 2)
+                LatencyRow(samples: entry.ping)
             }
             .padding(8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -407,6 +555,9 @@ struct NodeStatusEntry: TimelineEntry {
     let uptimeDays: Int
     let speed: String
     let updated: String
+    let ping: [LatencySample]
+    let pingAverageMs: Int
+    let pingAverageLoss: Double
 
     static func loadFromDefaults(date: Date = Date()) -> NodeStatusEntry {
         let store = KomariWidgetStore()
@@ -432,7 +583,12 @@ struct NodeStatusEntry: TimelineEntry {
                 ?? store.noDataMessage(
                     fallback: store.hasGroupContainer ? "打开 APP 同步" : "App Group 不可用"
                 ),
-            updated: store.string(forKey: "node_updated") ?? "--:--"
+            updated: store.string(forKey: "node_updated") ?? "--:--",
+            ping: LatencySample.fromJSON(
+                store.string(forKey: "node_ping_json")
+            ),
+            pingAverageMs: store.integer(forKey: "node_ping_avg_ms") ?? -1,
+            pingAverageLoss: store.double(forKey: "node_ping_avg_loss") ?? 0
         )
     }
 
@@ -455,7 +611,14 @@ struct NodeStatusEntry: TimelineEntry {
         downTotal: "782.93 GB",
         uptimeDays: 128,
         speed: "--",
-        updated: "19:06"
+        updated: "19:06",
+        ping: [
+            LatencySample(name: "东京", ms: 42, loss: 0),
+            LatencySample(name: "洛杉矶", ms: 126, loss: 2),
+            LatencySample(name: "新加坡", ms: 88, loss: 0),
+        ],
+        pingAverageMs: 85,
+        pingAverageLoss: 0.7
     )
 }
 
@@ -533,7 +696,10 @@ struct NodeStatusProvider: IntentTimelineProvider {
                 downTotal: node["down_total"] as? String ?? "--",
                 uptimeDays: node["uptime_days"] as? Int ?? 0,
                 speed: node["speed"] as? String ?? "节点当前离线",
-                updated: store.string(forKey: "node_updated") ?? "--:--"
+                updated: store.string(forKey: "node_updated") ?? "--:--",
+                ping: LatencySample.fromValue(node["ping"]),
+                pingAverageMs: (node["ping_avg_ms"] as? NSNumber)?.intValue ?? -1,
+                pingAverageLoss: (node["ping_avg_loss"] as? NSNumber)?.doubleValue ?? 0
             )
         }
 
@@ -556,7 +722,10 @@ struct NodeStatusProvider: IntentTimelineProvider {
             downTotal: "--",
             uptimeDays: 0,
             speed: "节点不在当前站点",
-            updated: store.string(forKey: "node_updated") ?? "--:--"
+            updated: store.string(forKey: "node_updated") ?? "--:--",
+            ping: [],
+            pingAverageMs: -1,
+            pingAverageLoss: 0
         )
     }
 }
@@ -579,9 +748,17 @@ struct NodeStatusWidgetView: View {
         GeometryReader { geometry in
             Group {
                 if family == .systemSmall {
-                    smallLayout(palette: p, width: geometry.size.width)
+                    smallLayout(
+                        palette: p,
+                        width: geometry.size.width,
+                        height: geometry.size.height
+                    )
                 } else {
-                    mediumLayout(palette: p, width: geometry.size.width)
+                    mediumLayout(
+                        palette: p,
+                        width: geometry.size.width,
+                        height: geometry.size.height
+                    )
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -590,9 +767,13 @@ struct NodeStatusWidgetView: View {
         .widgetURL(deepLinkURL)
     }
 
-    private func smallLayout(palette: SaoWidgetPalette, width: CGFloat) -> some View {
-        let diameter = min(40, max(30, (width - 28) / 3))
-        return VStack(alignment: .leading, spacing: 5) {
+    private func smallLayout(
+        palette: SaoWidgetPalette,
+        width: CGFloat,
+        height: CGFloat
+    ) -> some View {
+        let diameter = min(40, max(24, min((width - 28) / 3, height - 105)))
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 Text(entry.name)
                     .font(.system(size: 13, weight: .bold))
@@ -602,6 +783,7 @@ struct NodeStatusWidgetView: View {
                 Spacer(minLength: 3)
                 statusIcon(palette: palette, size: 14)
             }
+            Spacer(minLength: 3)
 
             HStack(spacing: 1) {
                 RingGauge(value: entry.cpuInt, label: "CPU", diameter: diameter)
@@ -609,6 +791,7 @@ struct NodeStatusWidgetView: View {
                 RingGauge(value: entry.diskInt, label: "磁盘", diameter: diameter)
             }
             .frame(height: diameter + 13)
+            Spacer(minLength: 3)
 
             if entry.online {
                 VStack(alignment: .leading, spacing: 2) {
@@ -627,15 +810,20 @@ struct NodeStatusWidgetView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 2)
+            smallLatencyLine(palette: palette)
         }
         .padding(9)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func mediumLayout(palette: SaoWidgetPalette, width: CGFloat) -> some View {
-        let diameter = min(44, max(28, (width - 36) / 5))
-        return VStack(alignment: .leading, spacing: 4) {
+    private func mediumLayout(
+        palette: SaoWidgetPalette,
+        width: CGFloat,
+        height: CGFloat
+    ) -> some View {
+        let diameter = min(44, max(24, min((width - 36) / 5, height - 105)))
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) {
                 Text(entry.name)
                     .font(.system(size: 15, weight: .bold))
@@ -655,6 +843,7 @@ struct NodeStatusWidgetView: View {
                         .lineLimit(1)
                 }
             }
+            Spacer(minLength: 2)
 
             HStack(spacing: 1) {
                 LoadRings(
@@ -670,6 +859,7 @@ struct NodeStatusWidgetView: View {
                 RingGauge(value: entry.diskInt, label: "磁盘", diameter: diameter)
             }
             .frame(height: diameter + 13)
+            Spacer(minLength: 2)
 
             if entry.online {
                 HStack(spacing: 6) {
@@ -691,7 +881,8 @@ struct NodeStatusWidgetView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 2)
+            LatencyRow(samples: entry.ping)
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -704,6 +895,30 @@ struct NodeStatusWidgetView: View {
             color: entry.online ? SaoWidgetPalette.green : palette.danger,
             size: size
         )
+    }
+
+    @ViewBuilder
+    private func smallLatencyLine(palette: SaoWidgetPalette) -> some View {
+        if entry.pingAverageMs > 0 {
+            let loss = Int(entry.pingAverageLoss.rounded())
+            Text("延迟 \(entry.pingAverageMs)ms · 丢包 \(loss)%")
+                .font(.system(size: 8.5, weight: .medium).monospacedDigit())
+                .foregroundColor(latencyColor(entry.pingAverageMs, palette: palette))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        } else {
+            Text("延迟 --")
+                .font(.system(size: 8.5, weight: .medium))
+                .foregroundColor(palette.textSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    private func latencyColor(_ milliseconds: Int, palette: SaoWidgetPalette) -> Color {
+        if milliseconds < 0 { return palette.textSecondary }
+        if milliseconds < 100 { return SaoWidgetPalette.green }
+        if milliseconds < 200 { return SaoWidgetPalette.orange }
+        return SaoWidgetPalette.red
     }
 }
 

@@ -179,6 +179,42 @@ class KomariWidgetSync {
       final d = b.expiryDays;
       return d != null && d <= settings.expiryWarningDays && d >= -30;
     }).length;
+    final clusterPingSamples = <String, List<PingStat>>{};
+    final clusterPingNodes = <String, Set<String>>{};
+    final clusterPingOrder = <String, int>{};
+    for (final bundle in online) {
+      for (final ping in bundle.status?.ping.values ?? const <PingStat>[]) {
+        clusterPingOrder.putIfAbsent(ping.name, () => clusterPingOrder.length);
+        clusterPingSamples.putIfAbsent(ping.name, () => []).add(ping);
+        clusterPingNodes.putIfAbsent(ping.name, () => {}).add(bundle.info.uuid);
+      }
+    }
+    final clusterPingNames = clusterPingSamples.keys.toList()
+      ..sort((a, b) {
+        final countOrder = clusterPingNodes[b]!.length.compareTo(
+          clusterPingNodes[a]!.length,
+        );
+        return countOrder != 0
+            ? countOrder
+            : clusterPingOrder[a]!.compareTo(clusterPingOrder[b]!);
+      });
+    final clusterPings = clusterPingNames.take(3).map((name) {
+      final samples = clusterPingSamples[name]!;
+      final latencies = samples
+          .map((sample) => _pingMilliseconds(sample, online: true))
+          .where((milliseconds) => milliseconds > 0)
+          .toList();
+      return <String, Object>{
+        'name': name,
+        'ms': latencies.isEmpty
+            ? -1
+            : (latencies.reduce((a, b) => a + b) / latencies.length).round(),
+        'loss': _roundPingLoss(
+          samples.map((sample) => sample.loss).reduce((a, b) => a + b) /
+              samples.length,
+        ),
+      };
+    }).toList();
     final writtenAt = DateTime.now();
     final updatedStr = DateFormat('HH:mm').format(writtenAt);
     final payload = <String, Object>{
@@ -201,6 +237,7 @@ class KomariWidgetSync {
       'cluster_down_total': KomariFormatters.formatBytes(totalDown),
       'cluster_count_text': '$onlineCount / $totalCount',
       'cluster_time': updatedStr,
+      'cluster_ping_json': jsonEncode(clusterPings),
       'cluster_expiry': expiringCount > 0 ? '$expiringCount 台临期' : '状态健康',
       'cluster_updated': '更新 $updatedStr',
       'snapshot_written_at': writtenAt.toIso8601String(),
@@ -224,6 +261,7 @@ class KomariWidgetSync {
         'cluster_down_total': '--',
         'cluster_count_text': '0 / 0',
         'cluster_time': updatedStr,
+        'cluster_ping_json': '[]',
         'cluster_expiry': '暂无数据',
       });
     }
@@ -241,7 +279,12 @@ class KomariWidgetSync {
 
     if (target != null) {
       for (final entry in _nodeFields(target).entries) {
-        payload['node_${entry.key}'] = entry.value;
+        final key = entry.key == 'ping'
+            ? 'node_ping_json'
+            : 'node_${entry.key}';
+        payload[key] = entry.key == 'ping'
+            ? jsonEncode(entry.value)
+            : entry.value;
       }
       payload['node_updated'] = updatedStr;
     } else {
@@ -265,6 +308,9 @@ class KomariWidgetSync {
         'node_up_total': '--',
         'node_down_total': '--',
         'node_uptime_days': 0,
+        'node_ping_json': '[]',
+        'node_ping_avg_ms': -1,
+        'node_ping_avg_loss': 0.0,
         'node_speed': '暂无节点数据',
         'node_updated': updatedStr,
       });
@@ -275,6 +321,21 @@ class KomariWidgetSync {
 
   static Map<String, Object> _nodeFields(NodeBundle bundle) {
     final status = bundle.status;
+    final pingStats = status?.ping.values.toList() ?? const <PingStat>[];
+    final pingLatencies = pingStats
+        .map((ping) => _pingMilliseconds(ping, online: bundle.isOnline))
+        .where((milliseconds) => milliseconds > 0)
+        .toList();
+    final pingAverageMs = pingLatencies.isEmpty
+        ? -1
+        : (pingLatencies.reduce((a, b) => a + b) / pingLatencies.length)
+              .round();
+    final pingAverageLoss = pingStats.isEmpty
+        ? 0.0
+        : _roundPingLoss(
+            pingStats.map((ping) => ping.loss).reduce((a, b) => a + b) /
+                pingStats.length,
+          );
     final cpuPct = bundle.isOnline ? bundle.cpu : 0.0;
     final ramPct = bundle.isOnline ? bundle.ramPct : 0.0;
     final swapPct = bundle.isOnline && status != null && status.swapTotal > 0
@@ -309,11 +370,28 @@ class KomariWidgetSync {
           ? KomariFormatters.formatBytes(status?.netTotalDown)
           : '--',
       'uptime_days': bundle.isOnline ? (status?.uptime ?? 0) ~/ 86400 : 0,
+      'ping': [
+        for (final ping in pingStats.take(3))
+          {
+            'name': ping.name,
+            'ms': _pingMilliseconds(ping, online: bundle.isOnline),
+            'loss': _roundPingLoss(ping.loss),
+          },
+      ],
+      'ping_avg_ms': pingAverageMs,
+      'ping_avg_loss': pingAverageLoss,
       'speed': bundle.isOnline
           ? '↑ ${KomariFormatters.formatCompactSpeed(status?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(status?.netIn)}'
           : '节点当前离线',
     };
   }
+
+  static int _pingMilliseconds(PingStat ping, {required bool online}) {
+    final milliseconds = ping.latest >= 0 ? ping.latest : ping.avg;
+    return online && milliseconds > 0 ? milliseconds : -1;
+  }
+
+  static double _roundPingLoss(double loss) => (loss * 10).roundToDouble() / 10;
 
   static Future<Map<String, Object?>> diagnose() async {
     if (kIsWeb || !Platform.isIOS) return {'error': 'iOS only'};
