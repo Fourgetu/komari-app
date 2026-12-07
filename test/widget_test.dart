@@ -257,6 +257,38 @@ void main() {
       );
     });
 
+    test('floors cluster online percentage', () {
+      final nodes = List.generate(
+        200,
+        (index) => NodeInfo(
+          uuid: 'node-$index',
+          name: 'Node $index',
+          region: 'US',
+          cpuCores: 1,
+          memTotal: 1024,
+          diskTotal: 1024,
+        ),
+      );
+      final statuses = {
+        for (final node in nodes.take(199))
+          node.uuid: NodeStatus(uuid: node.uuid, online: true),
+      };
+      final payload = KomariWidgetSync.buildPayload(
+        server: ServerProfile(
+          id: 'site-1',
+          name: 'Test site',
+          baseUrl: 'https://example.test',
+          createdAt: DateTime.utc(2026),
+        ),
+        siteTitle: 'Komari test',
+        nodes: nodes,
+        statuses: statuses,
+        settings: const AppSettings(),
+      );
+
+      expect(payload['cluster_online_int'], 99);
+    });
+
     test('aggregates cluster ping tasks by online node count', () {
       NodeInfo node(String uuid) => NodeInfo(
         uuid: uuid,
