@@ -12,6 +12,7 @@ import workmanager_apple
     UNUserNotificationCenter.current().delegate = self
     WorkmanagerPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
+      AppDelegate.registerWidgetBridge(with: registry)
     }
     WorkmanagerPlugin.registerPeriodicTask(
       withIdentifier: "com.komari.komariApp.monitorCheck",
@@ -23,10 +24,16 @@ import workmanager_apple
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    Self.registerWidgetBridge(with: engineBridge.pluginRegistry)
+  }
 
-    let registrar = engineBridge.pluginRegistry.registrar(
-      forPlugin: "KomariWidgetBridge"
-    )!
+  private static func registerWidgetBridge(with registry: FlutterPluginRegistry) {
+    guard !registry.hasPlugin("KomariWidgetBridge"),
+          let registrar = registry.registrar(forPlugin: "KomariWidgetBridge")
+    else {
+      return
+    }
+
     let channel = FlutterMethodChannel(
       name: "com.komari.komariApp/widget_bridge",
       binaryMessenger: registrar.messenger()

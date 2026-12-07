@@ -12,14 +12,19 @@ private struct KomariWidgetStore {
         let containerURL = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: kKomariAppGroupId)
         hasGroupContainer = containerURL != nil
+        let defaults = UserDefaults(suiteName: kKomariAppGroupId)
+        let loadedSnapshot: [String: Any]
         if let snapshotURL = containerURL?.appendingPathComponent("komari_widget.json"),
            let data = try? Data(contentsOf: snapshotURL),
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            snapshot = json
+            loadedSnapshot = json
         } else {
-            snapshot = [:]
+            loadedSnapshot = [:]
         }
-        defaults = UserDefaults(suiteName: kKomariAppGroupId)
+        let defaultsWrittenAt = defaults?.string(forKey: "snapshot_written_at") ?? ""
+        let snapshotWrittenAt = loadedSnapshot["snapshot_written_at"] as? String ?? ""
+        snapshot = defaultsWrittenAt > snapshotWrittenAt ? [:] : loadedSnapshot
+        self.defaults = defaults
     }
 
     func string(forKey key: String) -> String? {
