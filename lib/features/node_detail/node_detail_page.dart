@@ -931,6 +931,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
           fixedMaxY: ramTotal > 0 ? ramTotal.toDouble() : null,
           isMultiDay: isMultiDay,
           formatY: KomariFormatters.formatAxisBytes,
+          formatTooltip: (v) => KomariFormatters.formatBytes(v, decimals: 1),
           series: [
             ChartSeriesData(
               label: '内存',
@@ -958,6 +959,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
           fixedMaxY: diskTotal > 0 ? diskTotal.toDouble() : null,
           isMultiDay: isMultiDay,
           formatY: KomariFormatters.formatAxisBytes,
+          formatTooltip: (v) => KomariFormatters.formatBytes(v, decimals: 1),
           series: [
             ChartSeriesData(
               label: '已用磁盘',
@@ -975,6 +977,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
               '↑ ${KomariFormatters.formatCompactSpeed(st?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(st?.netIn)}',
           isMultiDay: isMultiDay,
           formatY: KomariFormatters.formatAxisBytes,
+          formatTooltip: (v) => KomariFormatters.formatSpeed(v),
           series: [
             ChartSeriesData(
               label: '上行',

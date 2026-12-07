@@ -32,6 +32,7 @@ class LoadChartCard extends StatelessWidget {
     required this.currentValue,
     required this.series,
     required this.formatY,
+    this.formatTooltip,
     this.minY = 0,
     this.fixedMaxY,
     this.subtitle,
@@ -43,6 +44,7 @@ class LoadChartCard extends StatelessWidget {
   final String? subtitle;
   final List<ChartSeriesData> series;
   final String Function(double value) formatY;
+  final String Function(double value)? formatTooltip;
   final double minY;
   final double? fixedMaxY;
   final bool isMultiDay;
@@ -228,7 +230,7 @@ class LoadChartCard extends StatelessWidget {
                             ? '${DateFormat('MM-dd HH:mm:ss').format(dt)}\n'
                             : '';
                         return LineTooltipItem(
-                          '$prefix${s.label}: ${formatY(spot.y)}',
+                          '$prefix${s.label}: ${(formatTooltip ?? formatY)(spot.y)}',
                           TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
