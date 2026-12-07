@@ -906,6 +906,13 @@ struct NodeStatusWidgetView: View {
                 .foregroundColor(latencyColor(entry.pingAverageMs, palette: palette))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+        } else if entry.pingAverageLoss >= 1 {
+            let loss = Int(entry.pingAverageLoss.rounded())
+            Text("延迟 -- · 丢包 \(loss)%")
+                .font(.system(size: 8.5, weight: .medium).monospacedDigit())
+                .foregroundColor(palette.danger)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         } else {
             Text("延迟 --")
                 .font(.system(size: 8.5, weight: .medium))
