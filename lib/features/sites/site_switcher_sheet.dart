@@ -76,6 +76,7 @@ class _SiteSwitcherSheet extends ConsumerWidget {
           const SizedBox(height: 14),
           Flexible(
             child: ListView.separated(
+              padding: EdgeInsets.zero,
               shrinkWrap: true,
               itemCount: state.servers.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),

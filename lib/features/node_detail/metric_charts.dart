@@ -32,6 +32,7 @@ class LoadChartCard extends StatelessWidget {
     required this.currentValue,
     required this.series,
     required this.formatY,
+    this.formatTooltip,
     this.minY = 0,
     this.fixedMaxY,
     this.subtitle,
@@ -43,6 +44,7 @@ class LoadChartCard extends StatelessWidget {
   final String? subtitle;
   final List<ChartSeriesData> series;
   final String Function(double value) formatY;
+  final String Function(double value)? formatTooltip;
   final double minY;
   final double? fixedMaxY;
   final bool isMultiDay;
@@ -85,6 +87,7 @@ class LoadChartCard extends StatelessWidget {
     final maxY = fixedMaxY ?? (dataMaxY <= minY ? minY + 1 : dataMaxY * 1.18);
     final yInterval = math.max((maxY - minY) / 3.0, 0.0001);
     final timeFmt = isMultiDay ? DateFormat('MM/dd HH:mm') : DateFormat('HH:mm');
+    final xInterval = (maxX - minX) / 3.0;
 
     return SaoCard(
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 10),
@@ -147,18 +150,27 @@ class LoadChartCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 48,
+                      reservedSize: 40,
                       interval: yInterval,
                       getTitlesWidget: (v, meta) {
                         if (v > maxY * 0.99 && fixedMaxY == null) {
                           return const SizedBox.shrink();
                         }
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Text(
-                            formatY(v),
-                            textAlign: TextAlign.right,
-                            style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                        return SideTitleWidget(
+                          meta: meta,
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Text(
+                              formatY(v),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.clip,
+                              textAlign: TextAlign.right,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: p.textMuted,
+                              ),
+                            ),
                           ),
                         );
                       },
@@ -168,17 +180,31 @@ class LoadChartCard extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 22,
-                      interval: (maxX - minX) / 3.0,
+                      interval: xInterval,
                       getTitlesWidget: (v, meta) {
                         if ((v - minX).abs() < (maxX - minX) * 0.04) {
                           return const SizedBox.shrink();
                         }
+                        final maxDistance = maxX - v;
+                        if (maxDistance > 1 && maxDistance < xInterval * 0.6) {
+                          return const SizedBox.shrink();
+                        }
                         final dt = DateTime.fromMillisecondsSinceEpoch(v.round()).toLocal();
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            timeFmt.format(dt),
-                            style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                        return SideTitleWidget(
+                          meta: meta,
+                          fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Text(
+                              timeFmt.format(dt),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.clip,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: p.textMuted,
+                              ),
+                            ),
                           ),
                         );
                       },
@@ -204,7 +230,7 @@ class LoadChartCard extends StatelessWidget {
                             ? '${DateFormat('MM-dd HH:mm:ss').format(dt)}\n'
                             : '';
                         return LineTooltipItem(
-                          '$prefix${s.label}: ${formatY(spot.y)}',
+                          '$prefix${s.label}: ${(formatTooltip ?? formatY)(spot.y)}',
                           TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -388,6 +414,7 @@ class PingMultiLineChart extends StatelessWidget {
     final topY = (maxY * 1.16).clamp(10.0, 99999.0);
     final yInterval = math.max(topY / 4.0, 1.0);
     final timeFmt = isMultiDay ? DateFormat('MM/dd HH:mm') : DateFormat('HH:mm');
+    final xInterval = (maxX - minX) / 3.0;
 
     return SizedBox(
       height: 230,
@@ -415,14 +442,20 @@ class PingMultiLineChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 48,
+                reservedSize: 40,
                 interval: yInterval,
-                getTitlesWidget: (v, _) => Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Text(
-                    '${v.round()} ms',
-                    textAlign: TextAlign.right,
-                    style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                getTitlesWidget: (v, meta) => SideTitleWidget(
+                  meta: meta,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Text(
+                      '${v.round()} ms',
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                    ),
                   ),
                 ),
               ),
@@ -431,17 +464,28 @@ class PingMultiLineChart extends StatelessWidget {
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 22,
-                interval: (maxX - minX) / 3.0,
-                getTitlesWidget: (v, _) {
+                interval: xInterval,
+                getTitlesWidget: (v, meta) {
                   if ((v - minX).abs() < (maxX - minX) * 0.04) {
                     return const SizedBox.shrink();
                   }
+                  final maxDistance = maxX - v;
+                  if (maxDistance > 1 && maxDistance < xInterval * 0.6) {
+                    return const SizedBox.shrink();
+                  }
                   final dt = DateTime.fromMillisecondsSinceEpoch(v.round()).toLocal();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text(
-                      timeFmt.format(dt),
-                      style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                  return SideTitleWidget(
+                    meta: meta,
+                    fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        timeFmt.format(dt),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.clip,
+                        style: TextStyle(fontSize: 9.5, color: p.textMuted),
+                      ),
                     ),
                   );
                 },

@@ -372,19 +372,19 @@ class HudTrafficMiniBars extends StatelessWidget {
   }
 }
 
-/// Stylized bold italic rank glyph (`SSS` / `SS` / `S` / `A` / `B` / `C`) matching SAO's `稳定评分`.
+/// Stylized rank label matching SAO's `稳定评分`.
 class HudRankBadge extends StatelessWidget {
   const HudRankBadge({super.key, required this.score});
 
   final double score;
 
   static String rankLabel(double score) {
-    if (score >= 95) return 'SSS';
-    if (score >= 90) return 'SS';
-    if (score >= 82) return 'S';
-    if (score >= 70) return 'A';
-    if (score >= 55) return 'B';
-    return 'C';
+    if (score >= 95) return '极佳';
+    if (score >= 90) return '优秀';
+    if (score >= 82) return '良好';
+    if (score >= 70) return '一般';
+    if (score >= 55) return '较差';
+    return '异常';
   }
 
   @override
@@ -400,7 +400,7 @@ class HudRankBadge extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: label.length >= 3 ? 19 : 21,
+          fontSize: label.length >= 3 ? 19 : 15,
           fontWeight: FontWeight.w900,
           fontStyle: FontStyle.italic,
           letterSpacing: -0.8,

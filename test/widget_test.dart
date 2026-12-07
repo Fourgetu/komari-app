@@ -14,6 +14,8 @@ import 'package:komari_app/data/models/app_settings.dart';
 import 'package:komari_app/data/models/komari_models.dart';
 import 'package:komari_app/data/models/server_profile.dart';
 import 'package:komari_app/shared/widgets/sao_hud_graphics.dart';
+import 'package:komari_app/shared/widgets/sao_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _MockAdapter implements HttpClientAdapter {
   _MockAdapter(this.handler);
@@ -58,6 +60,23 @@ void main() {
       expect(KomariFormatters.formatBytes(40 * 1024 * 1024 * 1024 * 1024), '40.00 TB');
       expect(KomariFormatters.formatSpeed(0), '0 B/s');
       expect(KomariFormatters.formatSpeed(1536), '1.50 KB/s');
+    });
+
+    test('formats compact chart-axis bytes', () {
+      expect(KomariFormatters.formatAxisBytes(0), '0');
+      expect(KomariFormatters.formatAxisBytes(900), '900B');
+      expect(KomariFormatters.formatAxisBytes(655.9 * 1024 * 1024), '656M');
+      expect(KomariFormatters.formatAxisBytes(1.9 * 1024 * 1024 * 1024), '1.9G');
+      expect(KomariFormatters.formatAxisBytes(24.1 * 1024 * 1024 * 1024), '24G');
+      expect(KomariFormatters.formatAxisBytes(8.0 * 1024 * 1024 * 1024), '8G');
+    });
+
+    test('maps bandwidth intensity to Chinese labels', () {
+      expect(KomariFormatters.bandwidthRatingLabel(0), '空闲');
+      expect(KomariFormatters.bandwidthRatingLabel(125000), '轻载');
+      expect(KomariFormatters.bandwidthRatingLabel(12500000), '中载');
+      expect(KomariFormatters.bandwidthRatingLabel(62500000), '高载');
+      expect(KomariFormatters.bandwidthRatingLabel(125000000), '峰值');
     });
 
     test('computes used traffic across all 5 Komari limit types', () {
@@ -416,13 +435,37 @@ void main() {
       expect(restored.autoMatchServerTheme, isFalse);
     });
 
-    test('maps stability score to SAO rank grades', () {
-      expect(HudRankBadge.rankLabel(99.5), 'SSS');
-      expect(HudRankBadge.rankLabel(92.0), 'SS');
-      expect(HudRankBadge.rankLabel(85.0), 'S');
-      expect(HudRankBadge.rankLabel(72.0), 'A');
-      expect(HudRankBadge.rankLabel(60.0), 'B');
-      expect(HudRankBadge.rankLabel(40.0), 'C');
+    test('maps stability score to Chinese rank grades', () {
+      expect(HudRankBadge.rankLabel(95), '极佳');
+      expect(HudRankBadge.rankLabel(90), '优秀');
+      expect(HudRankBadge.rankLabel(82), '良好');
+      expect(HudRankBadge.rankLabel(70), '一般');
+      expect(HudRankBadge.rankLabel(55), '较差');
+      expect(HudRankBadge.rankLabel(54.9), '异常');
     });
+  });
+
+  testWidgets('SaoAnimatedNumber preserves text and decimal places', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            SaoAnimatedNumber(
+              text: 'offline',
+              style: const TextStyle(fontSize: 16),
+            ),
+            SaoAnimatedNumber(
+              text: '12.30',
+              style: const TextStyle(fontSize: 16),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('offline'), findsOneWidget);
+    expect(find.text('12.30'), findsOneWidget);
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +28,7 @@ class _NodesPageState extends ConsumerState<NodesPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final cluster = ref.watch(clusterProvider);
     final filter = ref.watch(nodeFilterProvider);
     final nodes = ref.watch(filteredNodesProvider);
@@ -100,6 +102,7 @@ class _NodesPageState extends ConsumerState<NodesPage> {
               SizedBox(
                 height: 32,
                 child: ListView(
+                  padding: EdgeInsets.zero,
                   scrollDirection: Axis.horizontal,
                   children: [
                     _FilterPill(
@@ -107,8 +110,10 @@ class _NodesPageState extends ConsumerState<NodesPage> {
                       label: '全部',
                       count: cluster.totalCount,
                       selected: filter.region == 'ALL',
-                      onTap: () =>
-                          ref.read(nodeFilterProvider.notifier).setRegion('ALL'),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        ref.read(nodeFilterProvider.notifier).setRegion('ALL');
+                      },
                     ),
                     const SizedBox(width: 6),
                     for (final entry in regionCounts.entries) ...[
@@ -117,9 +122,12 @@ class _NodesPageState extends ConsumerState<NodesPage> {
                         label: entry.key,
                         count: entry.value,
                         selected: filter.region == entry.key,
-                        onTap: () => ref
-                            .read(nodeFilterProvider.notifier)
-                            .setRegion(entry.key),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          ref
+                              .read(nodeFilterProvider.notifier)
+                              .setRegion(entry.key);
+                        },
                       ),
                       const SizedBox(width: 6),
                     ],
@@ -149,9 +157,23 @@ class _NodesPageState extends ConsumerState<NodesPage> {
         Expanded(
           child: RefreshIndicator(
             color: p.brand,
-            onRefresh: () => ref.read(clusterProvider.notifier).refreshAll(),
-            child: nodes.isEmpty
+            onRefresh: () async {
+              await ref.read(clusterProvider.notifier).refreshAll();
+              await HapticFeedback.lightImpact();
+            },
+            child: cluster.isInitialLoading && cluster.nodes.isEmpty
                 ? ListView(
+                    padding: EdgeInsets.fromLTRB(12, 8, 12, 28 + bottomInset),
+                    children: [
+                      for (var i = 0; i < 6; i++) ...[
+                        const SaoSkeleton(height: 64, radius: 16),
+                        if (i < 5) const SizedBox(height: 10),
+                      ],
+                    ],
+                  )
+                : nodes.isEmpty
+                    ? ListView(
+                    padding: EdgeInsets.only(bottom: 28 + bottomInset),
                     children: [
                       const SizedBox(height: 60),
                       SaoEmptyState(
@@ -174,11 +196,11 @@ class _NodesPageState extends ConsumerState<NodesPage> {
                       ),
                     ],
                   )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 28),
+                    : ListView(
+                    padding: EdgeInsets.fromLTRB(12, 2, 12, 28 + bottomInset),
                     children: [
                       SaoSectionPanel(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.fromLTRB(3, 12, 3, 12),
                         child: Column(
                           children: [
                             for (var i = 0; i < nodes.length; i++) ...[

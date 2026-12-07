@@ -45,6 +45,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
   _DetailTab _tab = _DetailTab.load;
   int _loadHours = 1;
   int _pingHours = 4;
+  bool _hardwareExpanded = false;
   bool _smoothSpikes = false;
   bool _connectGaps = false;
   final Set<int> _hiddenPingTaskIds = {};
@@ -363,210 +364,14 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            // Master 3-column / stacked info card (matching SAO screenshot)
-            SaoCard(
-              padding: const EdgeInsets.all(14),
-              radius: 20,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${info.name} 信息',
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: p.textPrimary,
-                          ),
-                        ),
-                      ),
-                      SaoBadge(
-                        label: bundle.isOnline ? '在线' : '离线',
-                        color: bundle.isOnline ? p.success : p.danger,
-                        showDot: true,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (ctx, c) {
-                      final sysCard = _InfoPanel(
-                        title: '系统',
-                        rows: [
-                          ('状态', bundle.isOnline ? '在线' : '离线'),
-                          (
-                            'CPU',
-                            '${info.cpuName.isEmpty ? '-' : info.cpuName}${info.cpuCores > 0 ? ' (x${info.cpuCores})' : ''}',
-                          ),
-                          ('架构', info.arch.isEmpty ? '-' : info.arch),
-                          (
-                            '虚拟化',
-                            info.virtualization.isEmpty ? '-' : info.virtualization,
-                          ),
-                          ('显卡', info.gpuName.isEmpty ? 'None' : info.gpuName),
-                          ('操作系统', info.os.isEmpty ? '-' : info.os),
-                          if (info.kernelVersion.isNotEmpty)
-                            ('内核', info.kernelVersion),
-                          if (info.ipv4.isNotEmpty) ('IPv4', info.ipv4),
-                          if (info.publicRemark.isNotEmpty)
-                            ('说明', info.publicRemark),
-                          if (cluster.me.isAdmin && info.remark.isNotEmpty)
-                            ('私有备注', info.remark),
-                        ],
-                      );
-                      final ramTotal = (st?.ramTotal ?? 0) > 0
-                          ? st!.ramTotal
-                          : info.memTotal;
-                      final swapTotal = (st?.swapTotal ?? 0) > 0
-                          ? st!.swapTotal
-                          : info.swapTotal;
-                      final diskTotal = (st?.diskTotal ?? 0) > 0
-                          ? st!.diskTotal
-                          : info.diskTotal;
-                      final resCard = _InfoPanel(
-                        title: '资源',
-                        rows: [
-                          (
-                            '内存',
-                            '${KomariFormatters.formatBytes(st?.ram)} / ${KomariFormatters.formatBytes(ramTotal)}',
-                          ),
-                          (
-                            'Swap',
-                            swapTotal > 0
-                                ? '${KomariFormatters.formatBytes(st?.swap)} / ${KomariFormatters.formatBytes(swapTotal)}'
-                                : '未启用',
-                          ),
-                          (
-                            '磁盘',
-                            '${KomariFormatters.formatBytes(st?.disk, decimals: 1)} / ${KomariFormatters.formatBytes(diskTotal, decimals: 1)}',
-                          ),
-                          (
-                            '负载',
-                            '${(st?.load1 ?? 0).toStringAsFixed(2)} | ${(st?.load5 ?? 0).toStringAsFixed(2)} | ${(st?.load15 ?? 0).toStringAsFixed(2)}',
-                          ),
-                          (
-                            '运行时长',
-                            bundle.isOnline
-                                ? KomariFormatters.formatUptime(st?.uptime)
-                                : '离线',
-                          ),
-                          if (info.expiredAt != null)
-                            (
-                              '到期时间',
-                              '${DateFormat('yyyy-MM-dd').format(info.expiredAt!.toLocal())} (${KomariFormatters.formatExpiryLabel(info.expiredAt, autoRenewal: info.autoRenewal)})',
-                            ),
-                        ],
-                      );
-                      String fmtPeak(DateTime? t) =>
-                          t == null ? '' : ' (${DateFormat('HH:mm').format(t.toLocal())})';
-                      final netCard = _InfoPanel(
-                        title: '网络',
-                        rows: [
-                          (
-                            '实时网络',
-                            '↑ ${KomariFormatters.formatSpeed(st?.netOut)} · ↓ ${KomariFormatters.formatSpeed(st?.netIn)}',
-                          ),
-                          (
-                            '最近更新',
-                            st?.time != null
-                                ? DateFormat('HH:mm:ss').format(st!.time!.toLocal())
-                                : '--',
-                          ),
-                          (
-                            '今日流量',
-                            daily != null
-                                ? '↑ ${KomariFormatters.formatBytes(daily.upBytes, decimals: 1)} · ↓ ${KomariFormatters.formatBytes(daily.downBytes, decimals: 1)}'
-                                : (_loadingToday ? '计算中…' : '--'),
-                          ),
-                          (
-                            '峰值速度',
-                            daily != null
-                                ? '↑ ${KomariFormatters.formatCompactSpeed(daily.peakUpSpeed)}${fmtPeak(daily.peakUpAt)} · ↓ ${KomariFormatters.formatCompactSpeed(daily.peakDownSpeed)}${fmtPeak(daily.peakDownAt)}'
-                                : '--',
-                          ),
-                        ],
-                        trailing: IconButton(
-                          tooltip: '刷新今日流量',
-                          icon: _loadingToday
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 1.8),
-                                )
-                              : Icon(Icons.refresh_rounded, size: 16, color: p.textMuted),
-                          onPressed: _fetchToday,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                        ),
-                        footer: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 6),
-                            Text('总流量', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
-                            const SizedBox(height: 2),
-                            Text(
-                              '↑ ${KomariFormatters.formatBytes(st?.netTotalUp)} · ↓ ${KomariFormatters.formatBytes(st?.netTotalDown)}',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: p.textPrimary,
-                              ),
-                            ),
-                            if (info.trafficLimit > 0) ...[
-                              const SizedBox(height: 6),
-                              SegmentedBlockBar(
-                                percent: bundle.trafficPct,
-                                segments: 24,
-                                height: 6.5,
-                              ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Text(
-                                    '${KomariFormatters.formatBytes(bundle.usedTraffic)} / ${KomariFormatters.formatBytes(info.trafficLimit, decimals: 1)}',
-                                    style: TextStyle(fontSize: 11, color: p.textMuted),
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    '${info.trafficLimitType.toUpperCase()} · ${bundle.trafficPct.toStringAsFixed(1)}%',
-                                    style: TextStyle(fontSize: 10.5, color: p.textMuted),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-
-                      if (c.maxWidth >= 720) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: sysCard),
-                            const SizedBox(width: 10),
-                            Expanded(child: resCard),
-                            const SizedBox(width: 10),
-                            Expanded(child: netCard),
-                          ],
-                        );
-                      }
-                      return Column(
-                        children: [
-                          sysCard,
-                          const SizedBox(height: 10),
-                          resCard,
-                          const SizedBox(height: 10),
-                          netCard,
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
+            _buildNodeHero(p, bundle, settings.expiryWarningDays),
+            const SizedBox(height: 10),
+            _buildHardwareAndNetwork(
+              context,
+              bundle,
+              cluster.me.isAdmin,
+              daily,
             ),
-
             const SizedBox(height: 14),
 
             // Segmented Tab (`负载 | Ping`) + Time range selector
@@ -628,6 +433,459 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
     );
   }
 
+  Widget _buildNodeHero(
+    SaoPalette p,
+    NodeBundle bundle,
+    int expiryWarningDays,
+  ) {
+    final info = bundle.info;
+    final status = bundle.status;
+    final subtitle = [
+      if (info.os.trim().isNotEmpty) info.os.trim(),
+      if (info.arch.trim().isNotEmpty) info.arch.trim(),
+      if (info.cpuCores > 0) '${info.cpuCores} 核',
+    ].join(' · ');
+    final ramTotal = (status?.ramTotal ?? 0) > 0
+        ? status!.ramTotal
+        : info.memTotal;
+    final diskTotal = (status?.diskTotal ?? 0) > 0
+        ? status!.diskTotal
+        : info.diskTotal;
+    final cpuPercent = bundle.isOnline ? bundle.cpu : 0.0;
+    final ramPercent = bundle.isOnline ? bundle.ramPct : 0.0;
+    final diskPercent = bundle.isOnline ? bundle.diskPct : 0.0;
+    final expiryDays = bundle.expiryDays;
+
+    Widget gaugeCenter(double value) => Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        SaoAnimatedNumber(
+          text: value.toStringAsFixed(1),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: p.textPrimary,
+            height: 1,
+          ),
+        ),
+        Text(
+          '%',
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            color: p.textMuted,
+          ),
+        ),
+      ],
+    );
+
+    Widget metric(String label, double value, String caption) => Expanded(
+      child: Column(
+        children: [
+          SaoRingGauge(
+            percent: value,
+            center: gaugeCenter(value),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: p.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10.5, color: p.textMuted),
+          ),
+        ],
+      ),
+    );
+
+    final expired = expiryDays != null && expiryDays < 0;
+    final expiring =
+        expiryDays != null && expiryDays <= expiryWarningDays && !expired;
+
+    return SaoCard(
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                KomariFormatters.regionFlagEmoji(info.region),
+                style: const TextStyle(fontSize: 22),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  info.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: p.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SaoBadge(
+                label: bundle.isOnline ? '在线' : '离线',
+                color: bundle.isOnline ? p.success : p.danger,
+                showDot: true,
+              ),
+            ],
+          ),
+          if (subtitle.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: p.textMuted),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              metric(
+                '处理器',
+                cpuPercent,
+                info.cpuCores > 0 ? '${info.cpuCores} 核' : '--',
+              ),
+              const SizedBox(width: 6),
+              metric(
+                '内存',
+                ramPercent,
+                bundle.isOnline
+                    ? '${KomariFormatters.formatBytes(status?.ram, decimals: 1)} / ${KomariFormatters.formatBytes(ramTotal, decimals: 1)}'
+                    : '离线',
+              ),
+              const SizedBox(width: 6),
+              metric(
+                '磁盘',
+                diskPercent,
+                bundle.isOnline
+                    ? '${KomariFormatters.formatBytes(status?.disk, decimals: 1)} / ${KomariFormatters.formatBytes(diskTotal, decimals: 1)}'
+                    : '离线',
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              SaoBadge(
+                label:
+                    '↑ ${KomariFormatters.formatCompactSpeed(status?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(status?.netIn)}',
+                color: p.textSecondary,
+                backgroundColor: p.card,
+                borderColor: p.borderSubtle,
+                fontSize: 10.5,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+              ),
+              SaoBadge(
+                label: '负载 ${(status?.load1 ?? 0).toStringAsFixed(2)}',
+                color: p.textSecondary,
+                backgroundColor: p.card,
+                borderColor: p.borderSubtle,
+                fontSize: 10.5,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+              ),
+              SaoBadge(
+                label: bundle.isOnline
+                    ? '运行 ${KomariFormatters.formatUptime(status?.uptime)}'
+                    : '离线',
+                color: p.textSecondary,
+                backgroundColor: p.card,
+                borderColor: p.borderSubtle,
+                fontSize: 10.5,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+              ),
+              if (info.expiredAt != null)
+                SaoBadge(
+                  label: KomariFormatters.formatExpiryLabel(
+                    info.expiredAt,
+                    autoRenewal: info.autoRenewal,
+                  ),
+                  color: expired
+                      ? p.danger
+                      : expiring
+                      ? p.warning
+                      : p.textSecondary,
+                  backgroundColor: expired
+                      ? p.danger.withValues(alpha: 0.12)
+                      : expiring
+                      ? p.warning.withValues(alpha: 0.12)
+                      : p.card,
+                  borderColor: expired
+                      ? p.danger.withValues(alpha: 0.32)
+                      : expiring
+                      ? p.warning.withValues(alpha: 0.32)
+                      : p.borderSubtle,
+                  fontSize: 10.5,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHardwareAndNetwork(
+    BuildContext context,
+    NodeBundle bundle,
+    bool isAdmin,
+    NodeDailyTraffic? daily,
+  ) {
+    final p = context.sao;
+    final info = bundle.info;
+    final status = bundle.status;
+    final ramTotal = (status?.ramTotal ?? 0) > 0
+        ? status!.ramTotal
+        : info.memTotal;
+    final swapTotal = (status?.swapTotal ?? 0) > 0
+        ? status!.swapTotal
+        : info.swapTotal;
+    final diskTotal = (status?.diskTotal ?? 0) > 0
+        ? status!.diskTotal
+        : info.diskTotal;
+
+    final systemCard = _InfoPanel(
+      title: '系统',
+      rows: [
+        ('状态', bundle.isOnline ? '在线' : '离线'),
+        (
+          'CPU',
+          '${info.cpuName.isEmpty ? '-' : info.cpuName}${info.cpuCores > 0 ? ' (x${info.cpuCores})' : ''}',
+        ),
+        ('架构', info.arch.isEmpty ? '-' : info.arch),
+        (
+          '虚拟化',
+          info.virtualization.isEmpty ? '-' : info.virtualization,
+        ),
+        ('显卡', info.gpuName.isEmpty ? 'None' : info.gpuName),
+        ('操作系统', info.os.isEmpty ? '-' : info.os),
+        if (info.kernelVersion.isNotEmpty) ('内核', info.kernelVersion),
+        if (info.ipv4.isNotEmpty) ('IPv4', info.ipv4),
+        if (info.publicRemark.isNotEmpty) ('说明', info.publicRemark),
+        if (isAdmin && info.remark.isNotEmpty) ('私有备注', info.remark),
+      ],
+    );
+    final resourceCard = _InfoPanel(
+      title: '资源',
+      rows: [
+        (
+          '内存',
+          '${KomariFormatters.formatBytes(status?.ram)} / ${KomariFormatters.formatBytes(ramTotal)}',
+        ),
+        (
+          'Swap',
+          swapTotal > 0
+              ? '${KomariFormatters.formatBytes(status?.swap)} / ${KomariFormatters.formatBytes(swapTotal)}'
+              : '未启用',
+        ),
+        (
+          '磁盘',
+          '${KomariFormatters.formatBytes(status?.disk, decimals: 1)} / ${KomariFormatters.formatBytes(diskTotal, decimals: 1)}',
+        ),
+        (
+          '负载',
+          '${(status?.load1 ?? 0).toStringAsFixed(2)} | ${(status?.load5 ?? 0).toStringAsFixed(2)} | ${(status?.load15 ?? 0).toStringAsFixed(2)}',
+        ),
+        (
+          '运行时长',
+          bundle.isOnline
+              ? KomariFormatters.formatUptime(status?.uptime)
+              : '离线',
+        ),
+        if (info.expiredAt != null)
+          (
+            '到期时间',
+            '${DateFormat('yyyy-MM-dd').format(info.expiredAt!.toLocal())} (${KomariFormatters.formatExpiryLabel(info.expiredAt, autoRenewal: info.autoRenewal)})',
+          ),
+      ],
+    );
+    String formatPeakTime(DateTime? time) =>
+        time == null ? '' : ' (${DateFormat('HH:mm').format(time.toLocal())})';
+    final networkCard = _InfoPanel(
+      title: '网络',
+      rows: [
+        (
+          '实时网络',
+          '↑ ${KomariFormatters.formatSpeed(status?.netOut)} · ↓ ${KomariFormatters.formatSpeed(status?.netIn)}',
+        ),
+        (
+          '最近更新',
+          status?.time != null
+              ? DateFormat('HH:mm:ss').format(status!.time!.toLocal())
+              : '--',
+        ),
+        (
+          '今日流量',
+          daily != null
+              ? '↑ ${KomariFormatters.formatBytes(daily.upBytes, decimals: 1)} · ↓ ${KomariFormatters.formatBytes(daily.downBytes, decimals: 1)}'
+              : (_loadingToday ? '计算中…' : '--'),
+        ),
+        (
+          '峰值速度',
+          daily != null
+              ? '↑ ${KomariFormatters.formatCompactSpeed(daily.peakUpSpeed)}${formatPeakTime(daily.peakUpAt)} · ↓ ${KomariFormatters.formatCompactSpeed(daily.peakDownSpeed)}${formatPeakTime(daily.peakDownAt)}'
+              : '--',
+        ),
+      ],
+      trailing: IconButton(
+        tooltip: '刷新今日流量',
+        icon: _loadingToday
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 1.8),
+              )
+            : Icon(Icons.refresh_rounded, size: 16, color: p.textMuted),
+        onPressed: _fetchToday,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+      ),
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 6),
+          Text('总流量', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+          const SizedBox(height: 2),
+          Text(
+            '↑ ${KomariFormatters.formatBytes(status?.netTotalUp)} · ↓ ${KomariFormatters.formatBytes(status?.netTotalDown)}',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: p.textPrimary,
+            ),
+          ),
+          if (info.trafficLimit > 0) ...[
+            const SizedBox(height: 6),
+            SegmentedBlockBar(
+              percent: bundle.trafficPct,
+              segments: 24,
+              height: 6.5,
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Text(
+                  '${KomariFormatters.formatBytes(bundle.usedTraffic)} / ${KomariFormatters.formatBytes(info.trafficLimit, decimals: 1)}',
+                  style: TextStyle(fontSize: 11, color: p.textMuted),
+                ),
+                const Spacer(),
+                Text(
+                  '${info.trafficLimitType.toUpperCase()} · ${bundle.trafficPct.toStringAsFixed(1)}%',
+                  style: TextStyle(fontSize: 10.5, color: p.textMuted),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        children: [
+          SaoCard(
+            padding: const EdgeInsets.all(14),
+            radius: 18,
+            child: Column(
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () =>
+                      setState(() => _hardwareExpanded = !_hardwareExpanded),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '系统与硬件',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                        ),
+                        AnimatedRotation(
+                          turns: _hardwareExpanded ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(
+                            Icons.expand_more_rounded,
+                            size: 21,
+                            color: p.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: _hardwareExpanded
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: constraints.maxWidth >= 720
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: systemCard),
+                                    const SizedBox(width: 10),
+                                    Expanded(child: resourceCard),
+                                  ],
+                                )
+                              : Column(
+                                  children: [
+                                    systemCard,
+                                    const SizedBox(height: 10),
+                                    resourceCard,
+                                  ],
+                                ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          networkCard,
+        ],
+      ),
+    );
+  }
+
   Widget _buildLoadSection(SaoPalette p, NodeInfo info, NodeStatus? st) {
     if (_loadingLoad && _loadRecords.isEmpty) {
       return const Padding(
@@ -676,7 +934,8 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
               '${KomariFormatters.formatBytes(st?.ram)} / ${KomariFormatters.formatBytes(ramTotal)}',
           fixedMaxY: ramTotal > 0 ? ramTotal.toDouble() : null,
           isMultiDay: isMultiDay,
-          formatY: (v) => KomariFormatters.formatBytes(v, decimals: 1),
+          formatY: KomariFormatters.formatAxisBytes,
+          formatTooltip: (v) => KomariFormatters.formatBytes(v, decimals: 1),
           series: [
             ChartSeriesData(
               label: '内存',
@@ -703,7 +962,8 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
               '${KomariFormatters.formatBytes(st?.disk, decimals: 1)} / ${KomariFormatters.formatBytes(diskTotal, decimals: 1)}',
           fixedMaxY: diskTotal > 0 ? diskTotal.toDouble() : null,
           isMultiDay: isMultiDay,
-          formatY: (v) => KomariFormatters.formatBytes(v, decimals: 1),
+          formatY: KomariFormatters.formatAxisBytes,
+          formatTooltip: (v) => KomariFormatters.formatBytes(v, decimals: 1),
           series: [
             ChartSeriesData(
               label: '已用磁盘',
@@ -720,7 +980,8 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
           currentValue:
               '↑ ${KomariFormatters.formatCompactSpeed(st?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(st?.netIn)}',
           isMultiDay: isMultiDay,
-          formatY: (v) => KomariFormatters.formatCompactSpeed(v),
+          formatY: KomariFormatters.formatAxisBytes,
+          formatTooltip: (v) => KomariFormatters.formatSpeed(v),
           series: [
             ChartSeriesData(
               label: '上行',

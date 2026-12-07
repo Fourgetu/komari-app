@@ -24,6 +24,33 @@ class KomariFormatters {
     return '$prefix${value.toStringAsFixed(digits)} ${_units[unitIndex]}';
   }
 
+  /// Formats chart-axis bytes compactly with binary units and three significant digits.
+  static String formatAxisBytes(num bytes) {
+    if (bytes == 0 || bytes.isNaN || bytes.isInfinite) return '0';
+
+    final negative = bytes < 0;
+    var value = bytes.abs().toDouble();
+    var unitIndex = 0;
+    const units = ['B', 'K', 'M', 'G', 'T', 'P'];
+    while (value >= 1024 && unitIndex < units.length - 1) {
+      value /= 1024;
+      unitIndex++;
+    }
+
+    final precision = unitIndex == 0
+        ? 0
+        : value >= 10
+        ? 0
+        : value >= 1
+        ? 1
+        : 2;
+    var formatted = value.toStringAsFixed(precision);
+    if (formatted.contains('.')) {
+      formatted = formatted.replaceFirst(RegExp(r'\.?0+$'), '');
+    }
+    return '${negative ? '-' : ''}$formatted${units[unitIndex]}';
+  }
+
   /// Formats network throughput in bytes/second.
   static String formatSpeed(num? bytesPerSec) {
     if (bytesPerSec == null || bytesPerSec <= 0 || bytesPerSec.isNaN) {
@@ -274,11 +301,11 @@ class KomariFormatters {
   /// Bandwidth intensity tag matching SAO theme semantics.
   static String bandwidthRatingLabel(num totalBytesPerSec) {
     final mbps = (totalBytesPerSec * 8) / (1000 * 1000);
-    if (mbps < 0.2) return 'IDLE';
-    if (mbps < 50) return 'LIGHT';
-    if (mbps < 250) return 'MODERATE';
-    if (mbps < 1000) return 'HEAVY';
-    return 'PEAK';
+    if (mbps < 0.2) return '空闲';
+    if (mbps < 50) return '轻载';
+    if (mbps < 250) return '中载';
+    if (mbps < 1000) return '高载';
+    return '峰值';
   }
 
   /// Computes a composite 0..100 stability score for the cluster or a node.

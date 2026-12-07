@@ -148,6 +148,7 @@ class ServerNodeCard extends StatelessWidget {
                   sub: info.cpuCores > 0 ? '${info.cpuCores} 核' : info.arch,
                   percent: online ? bundle.cpu : 0,
                   offline: !online,
+                  animatedValue: true,
                 ),
               ),
               const SizedBox(width: 14),
@@ -161,6 +162,7 @@ class ServerNodeCard extends StatelessWidget {
                       : KomariFormatters.formatBytes(ramTotal, decimals: 1),
                   percent: online ? bundle.ramPct : 0,
                   offline: !online,
+                  animatedValue: true,
                 ),
               ),
             ],
@@ -178,6 +180,7 @@ class ServerNodeCard extends StatelessWidget {
                       : KomariFormatters.formatBytes(diskTotal, decimals: 1),
                   percent: online ? bundle.diskPct : 0,
                   offline: !online,
+                  animatedValue: true,
                 ),
               ),
               const SizedBox(width: 14),
@@ -389,6 +392,7 @@ class _VitalCell extends StatelessWidget {
     required this.sub,
     required this.percent,
     required this.offline,
+    this.animatedValue = false,
   });
 
   final IconData icon;
@@ -397,10 +401,17 @@ class _VitalCell extends StatelessWidget {
   final String sub;
   final double percent;
   final bool offline;
+  final bool animatedValue;
 
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
+    final valueStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w800,
+      color: offline ? p.danger : p.textPrimary,
+      fontFeatures: _kTabular,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -417,15 +428,19 @@ class _VitalCell extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: offline ? p.danger : p.textPrimary,
-                fontFeatures: _kTabular,
-              ),
-            ),
+            if (animatedValue && value.endsWith('%'))
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SaoAnimatedNumber(
+                    text: value.substring(0, value.length - 1),
+                    style: valueStyle,
+                  ),
+                  Text('%', style: valueStyle),
+                ],
+              )
+            else
+              Text(value, style: valueStyle),
           ],
         ),
         const SizedBox(height: 4.5),

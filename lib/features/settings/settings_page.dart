@@ -40,13 +40,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final settings = ref.watch(settingsProvider);
     final servers = ref.watch(serversProvider);
     final active = servers.activeServer;
     final cluster = ref.watch(clusterProvider);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 36 + bottomInset),
       children: [
         _SectionLabel('站点管理'),
         SaoCard(
@@ -539,6 +540,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             const SizedBox(height: 10),
             Flexible(
               child: ListView.separated(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 itemCount: nodes.length,
                 separatorBuilder: (_, _) => const Divider(height: 1),

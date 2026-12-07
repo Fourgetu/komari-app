@@ -156,6 +156,7 @@ class SkinPreviewGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return GridView.count(
       crossAxisCount: MediaQuery.of(context).size.width >= 560 ? 3 : 2,
+      padding: EdgeInsets.zero,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 10,
