@@ -102,6 +102,7 @@ class _NodesPageState extends ConsumerState<NodesPage> {
               SizedBox(
                 height: 32,
                 child: ListView(
+                  padding: EdgeInsets.zero,
                   scrollDirection: Axis.horizontal,
                   children: [
                     _FilterPill(

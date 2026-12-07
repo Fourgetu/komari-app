@@ -540,6 +540,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             const SizedBox(height: 10),
             Flexible(
               child: ListView.separated(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 itemCount: nodes.length,
                 separatorBuilder: (_, _) => const Divider(height: 1),

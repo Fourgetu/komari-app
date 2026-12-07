@@ -131,6 +131,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
           const SizedBox(height: 9),
           GridView.count(
             crossAxisCount: 2,
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 9,
@@ -327,6 +328,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                     final kpiCols = c.maxWidth >= 520 ? 3 : 2;
                     final kpiGrid = GridView.count(
                       crossAxisCount: kpiCols,
+                      padding: EdgeInsets.zero,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       crossAxisSpacing: 9,
@@ -660,6 +662,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
             const SizedBox(height: 12),
             Flexible(
               child: ListView.separated(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 itemCount: expiring.length,
                 separatorBuilder: (_, _) => const Divider(),
@@ -741,6 +744,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
             const SizedBox(height: 12),
             Flexible(
               child: ListView.separated(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 itemCount: scored.length,
                 separatorBuilder: (_, _) => const Divider(),
@@ -851,6 +855,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
             else
               Flexible(
                 child: ListView.separated(
+                  padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   itemCount: priced.length,
                   separatorBuilder: (_, _) => const Divider(),
@@ -1132,6 +1137,7 @@ class _ClusterStatusCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 // Rounded-square rack heatmap grid (`mao-heatmap-cell`)
                 GridView.builder(
+                  padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: totalSlots,

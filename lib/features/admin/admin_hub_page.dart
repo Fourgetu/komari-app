@@ -220,6 +220,7 @@ class AdminHubPage extends ConsumerWidget {
         const SizedBox(height: 14),
         GridView.count(
           crossAxisCount: MediaQuery.of(context).size.width >= 600 ? 3 : 2,
+          padding: EdgeInsets.zero,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisSpacing: 10,
