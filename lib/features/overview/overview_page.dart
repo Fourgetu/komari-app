@@ -364,7 +364,12 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                                 settings.displayCurrency,
                                 fxRates,
                               )
-                              : () => context.go('/nodes'),
+                              : () {
+                                  ref
+                                      .read(nodeFilterProvider.notifier)
+                                      .setOnline(OnlineFilter.online);
+                                  context.go('/nodes');
+                                },
                         ),
                         _HudStatCard(
                           icon: Icons.sensors_rounded,
