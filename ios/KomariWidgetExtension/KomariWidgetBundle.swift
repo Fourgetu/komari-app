@@ -322,12 +322,13 @@ private struct SaoStatusIcon: View {
     let fallbackSymbol: String
     let color: Color
     let size: CGFloat
+    let accessibilityLabel: String
 
     var body: some View {
         Image(systemName: UIImage(systemName: symbol) == nil ? fallbackSymbol : symbol)
             .font(.system(size: size, weight: .semibold))
             .foregroundColor(color)
-            .accessibilityHidden(true)
+            .accessibilityLabel(accessibilityLabel)
     }
 }
 
@@ -474,7 +475,10 @@ struct ClusterOverviewWidgetView: View {
                                     ? "exclamationmark.circle.fill"
                                     : "checkmark.circle.fill",
                                 color: statusColor,
-                                size: 12
+                                size: 12,
+                                accessibilityLabel: entry.offlineCount > 0
+                                    ? "集群有离线节点"
+                                    : "集群全部在线"
                             )
                             Text(entry.time)
                                 .font(.system(size: 9, weight: .medium).monospacedDigit())
@@ -939,7 +943,8 @@ struct NodeStatusWidgetView: View {
             symbol: entry.online ? "checkmark.icloud.fill" : "xmark.icloud.fill",
             fallbackSymbol: entry.online ? "checkmark.circle.fill" : "xmark.circle.fill",
             color: entry.online ? SaoWidgetPalette.green : palette.danger,
-            size: size
+            size: size,
+            accessibilityLabel: entry.online ? "在线" : "离线"
         )
     }
 
