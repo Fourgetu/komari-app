@@ -179,6 +179,7 @@ void main() {
           'cluster_up_total',
           'cluster_down_total',
           'cluster_count_text',
+          'cluster_total_count',
           'cluster_time',
           'cluster_ping_json',
           'cluster_expiry',
@@ -225,6 +226,7 @@ void main() {
       expect(payload['cluster_up_total'], '1.95 KB');
       expect(payload['cluster_down_total'], '3.91 KB');
       expect(payload['cluster_count_text'], '1 / 2');
+      expect(payload['cluster_total_count'], 2);
       expect(payload['node_ping_avg_ms'], 121);
       expect(payload['node_ping_avg_loss'], 2.0);
       final expectedPingSamples = [
@@ -389,6 +391,7 @@ void main() {
       expect(payload['node_ping_avg_loss'], 0.0);
       expect(payload['cluster_online'], '暂无节点数据');
       expect(payload['cluster_expiry'], '暂无数据');
+      expect(payload['cluster_total_count'], 0);
       expect(payload['node_swap_int'], 0);
       expect(payload['node_disk_int'], 0);
       expect(payload['node_load1'], 0.0);
