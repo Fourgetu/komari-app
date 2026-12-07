@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Built-in native visual skins.
@@ -159,6 +161,28 @@ class SaoPalette extends ThemeExtension<SaoPalette> {
   final double nestedRadius;
   final double borderWidth;
   final bool glowDots;
+
+  /// True when the skin's accent sits in the same hue family as [danger]
+  /// (e.g. Sakura's rose brand vs. its red danger), so brand-coloured
+  /// "healthy" signals would read as alarms.
+  bool get brandClashesWithDanger {
+    final b = HSVColor.fromColor(brand);
+    final d = HSVColor.fromColor(danger);
+    if (b.saturation < 0.3 || d.saturation < 0.3) return false;
+    final diff = (b.hue - d.hue).abs();
+    return math.min(diff, 360 - diff) < 30;
+  }
+
+  /// Online / healthy indicator colour — always distinguishable from [danger].
+  Color get statusOk => brandClashesWithDanger ? success : brandBright;
+
+  /// Normal-range fill for usage meters (below the warning threshold).
+  Color get meterOk => brandClashesWithDanger ? success : brand;
+
+  /// Lighter gradient start for [meterOk].
+  Color get meterOkBright => brandClashesWithDanger
+      ? Color.lerp(success, Colors.white, 0.3)!
+      : brandBright;
 
   Color pingColorFor(String name, int fallbackIndex) {
     final lower = name.toLowerCase();

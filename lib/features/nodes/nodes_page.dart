@@ -220,14 +220,21 @@ class _NodesPageState extends ConsumerState<NodesPage> {
   void _showSortSheet(BuildContext context, NodeFilterState current) {
     final p = context.sao;
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: p.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      builder: (ctx) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          24 + MediaQuery.viewPaddingOf(ctx).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

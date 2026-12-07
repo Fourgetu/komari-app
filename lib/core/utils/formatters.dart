@@ -33,6 +33,10 @@ class KomariFormatters {
   }
 
   /// Formats compact throughput for tight spaces like rack/widget tiles.
+  ///
+  /// Same unit symbols as [formatSpeed] (`KB/s`, `MB/s` …) — only the space
+  /// and some precision are dropped, so `1.46 MB/s` and `1.46MB/s` never
+  /// show up as `1.46M/s` elsewhere.
   static String formatCompactSpeed(num? bytesPerSec) {
     if (bytesPerSec == null || bytesPerSec <= 0 || bytesPerSec.isNaN) {
       return '0B/s';
@@ -43,11 +47,14 @@ class KomariFormatters {
       value /= 1024;
       idx++;
     }
-    final unit = idx == 0 ? 'B' : _units[idx].substring(0, 1);
     final str = idx == 0
         ? value.round().toString()
-        : (value >= 10 ? value.toStringAsFixed(1) : value.toStringAsFixed(2));
-    return '$str$unit/s';
+        : (value >= 100
+            ? value.toStringAsFixed(0)
+            : value >= 10
+                ? value.toStringAsFixed(1)
+                : value.toStringAsFixed(2));
+    return '$str${_units[idx]}/s';
   }
 
   /// Formats uptime seconds into human-readable Chinese duration.

@@ -192,6 +192,7 @@ class _AdminNodesPageState extends ConsumerState<AdminNodesPage> {
     DateTime? expiredAt = node.expiredAt;
 
     final saved = await showModalBottomSheet<bool>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -471,6 +472,7 @@ class _AdminNodesPageState extends ConsumerState<AdminNodesPage> {
     final noteCtrl = TextEditingController();
 
     await showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

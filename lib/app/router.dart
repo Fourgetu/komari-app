@@ -120,7 +120,6 @@ class _KomariShell extends ConsumerWidget {
     final p = context.sao;
     final server = ref.watch(activeServerProvider);
     final cluster = ref.watch(clusterProvider);
-    final settings = ref.watch(settingsProvider);
 
     final title = cluster.publicInfo?.sitename.isNotEmpty == true
         ? cluster.publicInfo!.sitename
@@ -182,37 +181,18 @@ class _KomariShell extends ConsumerWidget {
                 onTap: () => showSiteEditorSheet(context, existing: server),
               ),
             ),
+          // Light / dark / follow-system lives in the same sheet, so a single
+          // entry point avoids an auto-mode glyph that looks like a gear.
           IconButton(
-            tooltip: '切换皮肤（${p.skin.displayName}）',
+            tooltip: '主题与皮肤（${p.skin.displayName}）',
             icon: Icon(
               Icons.palette_outlined,
-              size: 20,
+              size: 21,
               color: p.brand,
             ),
             onPressed: () => showSkinPickerSheet(context),
           ),
-          IconButton(
-            tooltip: '切换浅色/深色',
-            icon: Icon(
-              settings.themeMode == ThemeMode.dark
-                  ? Icons.dark_mode_outlined
-                  : (settings.themeMode == ThemeMode.light
-                      ? Icons.light_mode_outlined
-                      : Icons.brightness_auto_outlined),
-              size: 20,
-              color: p.textSecondary,
-            ),
-            onPressed: () {
-              final next = switch (settings.themeMode) {
-                ThemeMode.system => ThemeMode.light,
-                ThemeMode.light => ThemeMode.dark,
-                ThemeMode.dark => ThemeMode.system,
-              };
-              ref
-                  .read(settingsProvider.notifier)
-                  .update((s) => s.copyWith(themeMode: next));
-            },
-          ),
+          const SizedBox(width: 4),
         ],
       ),
       body: shell,

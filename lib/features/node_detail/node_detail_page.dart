@@ -62,6 +62,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
   );
   NodeDailyTraffic? _todayTraffic;
   Timer? _liveRecentTimer;
+  bool _sysExpanded = false;
 
   @override
   void initState() {
@@ -205,6 +206,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
   void _showNodePicker(List<NodeBundle> bundles) {
     final p = context.sao;
     showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -392,10 +394,22 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                   const SizedBox(height: 12),
                   LayoutBuilder(
                     builder: (ctx, c) {
+                      final narrow = c.maxWidth < 720;
+                      final sysSummary = [
+                        if (info.os.isNotEmpty) info.os,
+                        if (info.arch.isNotEmpty) info.arch,
+                        if (info.virtualization.isNotEmpty) info.virtualization,
+                      ].join(' · ');
+                      // Status already lives in the header badge; on phones the
+                      // static hardware facts start folded so charts sit higher.
                       final sysCard = _InfoPanel(
                         title: '系统',
+                        collapsed: narrow && !_sysExpanded,
+                        summary: sysSummary.isEmpty ? null : sysSummary,
+                        onToggle: narrow
+                            ? () => setState(() => _sysExpanded = !_sysExpanded)
+                            : null,
                         rows: [
-                          ('状态', bundle.isOnline ? '在线' : '离线'),
                           (
                             'CPU',
                             '${info.cpuName.isEmpty ? '-' : info.cpuName}${info.cpuCores > 0 ? ' (x${info.cpuCores})' : ''}',
@@ -425,8 +439,17 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                       final diskTotal = (st?.diskTotal ?? 0) > 0
                           ? st!.diskTotal
                           : info.diskTotal;
+                      final expDays = bundle.expiryDays;
+                      final Color? expiryColor = expDays == null
+                          ? null
+                          : (expDays < 0 && !info.autoRenewal)
+                              ? p.danger
+                              : expDays <= settings.expiryWarningDays
+                                  ? p.warning
+                                  : null;
                       final resCard = _InfoPanel(
                         title: '资源',
+                        valueColors: {'到期时间': ?expiryColor},
                         rows: [
                           (
                             '内存',
@@ -444,7 +467,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                           ),
                           (
                             '负载',
-                            '${(st?.load1 ?? 0).toStringAsFixed(2)} | ${(st?.load5 ?? 0).toStringAsFixed(2)} | ${(st?.load15 ?? 0).toStringAsFixed(2)}',
+                            '${(st?.load1 ?? 0).toStringAsFixed(2)} · ${(st?.load5 ?? 0).toStringAsFixed(2)} · ${(st?.load15 ?? 0).toStringAsFixed(2)}',
                           ),
                           (
                             '运行时长',
@@ -483,7 +506,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                           (
                             '峰值速度',
                             daily != null
-                                ? '↑ ${KomariFormatters.formatCompactSpeed(daily.peakUpSpeed)}${fmtPeak(daily.peakUpAt)} · ↓ ${KomariFormatters.formatCompactSpeed(daily.peakDownSpeed)}${fmtPeak(daily.peakDownAt)}'
+                                ? '↑ ${KomariFormatters.formatCompactSpeed(daily.peakUpSpeed)}${fmtPeak(daily.peakUpAt)}\n↓ ${KomariFormatters.formatCompactSpeed(daily.peakDownSpeed)}${fmtPeak(daily.peakDownAt)}'
                                 : '--',
                           ),
                         ],
@@ -672,6 +695,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
         const SizedBox(height: 10),
         LoadChartCard(
           title: '内存 & Swap',
+          binaryUnits: true,
           currentValue:
               '${KomariFormatters.formatBytes(st?.ram)} / ${KomariFormatters.formatBytes(ramTotal)}',
           fixedMaxY: ramTotal > 0 ? ramTotal.toDouble() : null,
@@ -699,6 +723,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
         const SizedBox(height: 10),
         LoadChartCard(
           title: '磁盘',
+          binaryUnits: true,
           currentValue:
               '${KomariFormatters.formatBytes(st?.disk, decimals: 1)} / ${KomariFormatters.formatBytes(diskTotal, decimals: 1)}',
           fixedMaxY: diskTotal > 0 ? diskTotal.toDouble() : null,
@@ -717,6 +742,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
         const SizedBox(height: 10),
         LoadChartCard(
           title: '网络速率',
+          binaryUnits: true,
           currentValue:
               '↑ ${KomariFormatters.formatCompactSpeed(st?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(st?.netIn)}',
           isMultiDay: isMultiDay,
@@ -881,8 +907,15 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
           ),
           const SizedBox(height: 10),
           // Carrier summary toggle pills (exact SAO style)
+          // Two pills per row on phones (one-per-row wasted half the card).
           if (tasks.isNotEmpty)
-            Wrap(
+            LayoutBuilder(
+              builder: (context, c) {
+                final double? pillWidth =
+                    tasks.length > 1 && c.maxWidth < 520
+                        ? (c.maxWidth - 8) / 2
+                        : null;
+                return Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
@@ -907,6 +940,7 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                           duration: const Duration(milliseconds: 140),
                           opacity: hidden ? 0.42 : 1.0,
                           child: Container(
+                            width: pillWidth,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 5,
@@ -932,16 +966,20 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                Text(
-                                  '${t.name} ',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.textPrimary,
+                                Flexible(
+                                  child: Text(
+                                    '${t.name} ',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.textPrimary,
+                                    ),
                                   ),
                                 ),
                                 Text(
-                                  latestVal > 0 ? '${latestVal.toStringAsFixed(1)} ms' : '--',
+                                  latestVal > 0 ? '${latestVal.round()} ms' : '--',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -967,6 +1005,8 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
                     },
                   ),
               ],
+                );
+              },
             ),
           const SizedBox(height: 14),
           if (_pingError != null && _pingResp.records.isEmpty)
@@ -1039,6 +1079,10 @@ class _InfoPanel extends StatelessWidget {
     required this.rows,
     this.trailing,
     this.footer,
+    this.valueColors = const {},
+    this.collapsed = false,
+    this.summary,
+    this.onToggle,
   });
 
   final String title;
@@ -1046,61 +1090,113 @@ class _InfoPanel extends StatelessWidget {
   final Widget? trailing;
   final Widget? footer;
 
+  /// Optional emphasis colour per row key (e.g. an expired date in danger).
+  final Map<String, Color> valueColors;
+
+  /// When [onToggle] is set the panel is collapsible; while [collapsed] only
+  /// the header and a one-line [summary] are shown.
+  final bool collapsed;
+  final String? summary;
+  final VoidCallback? onToggle;
+
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
+    final header = Row(
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: p.textPrimary,
+          ),
+        ),
+        if (collapsed && summary != null) ...[
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              summary!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 12, color: p.textSecondary),
+            ),
+          ),
+        ] else
+          const Spacer(),
+        ?trailing,
+        if (onToggle != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: AnimatedRotation(
+              turns: collapsed ? 0 : 0.5,
+              duration: const Duration(milliseconds: 180),
+              child: Icon(
+                Icons.expand_more_rounded,
+                size: 20,
+                color: p.textMuted,
+              ),
+            ),
+          ),
+      ],
+    );
     return SaoCard(
       nested: true,
       radius: 14,
       padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: p.textPrimary,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (onToggle != null)
+              InkWell(
+                onTap: onToggle,
+                borderRadius: BorderRadius.circular(8),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: header,
                 ),
-              ),
-              const Spacer(),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (final (k, v) in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3.2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 66,
-                    child: Text(
-                      k,
-                      style: TextStyle(fontSize: 11.5, color: p.textMuted),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      v,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: p.textPrimary,
+              )
+            else
+              header,
+            if (!collapsed) ...[
+              const SizedBox(height: 8),
+              for (final (k, v) in rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3.2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 66,
+                        child: Text(
+                          k,
+                          style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          v,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: valueColors[k] ?? p.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ?footer,
-        ],
+                ),
+              ?footer,
+            ],
+          ],
+        ),
       ),
     );
   }

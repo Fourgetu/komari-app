@@ -94,12 +94,12 @@ class ServerNodeCard extends StatelessWidget {
                       width: 6.5,
                       height: 6.5,
                       decoration: BoxDecoration(
-                        color: online ? p.brandBright : p.danger,
+                        color: online ? p.statusOk : p.danger,
                         shape: BoxShape.circle,
                         boxShadow: p.glowDots
                             ? [
                                 BoxShadow(
-                                  color: (online ? p.brandBright : p.danger)
+                                  color: (online ? p.statusOk : p.danger)
                                       .withValues(alpha: 0.7),
                                   blurRadius: 6,
                                 ),
@@ -144,7 +144,7 @@ class ServerNodeCard extends StatelessWidget {
                 child: _VitalCell(
                   icon: Icons.memory_rounded,
                   label: 'CPU',
-                  value: online ? '${bundle.cpu.toStringAsFixed(2)}%' : '离线',
+                  value: online ? '${bundle.cpu.toStringAsFixed(1)}%' : '离线',
                   sub: info.cpuCores > 0 ? '${info.cpuCores} 核' : info.arch,
                   percent: online ? bundle.cpu : 0,
                   offline: !online,
@@ -155,7 +155,7 @@ class ServerNodeCard extends StatelessWidget {
                 child: _VitalCell(
                   icon: Icons.developer_board_rounded,
                   label: '内存',
-                  value: online ? '${bundle.ramPct.toStringAsFixed(2)}%' : '--',
+                  value: online ? '${bundle.ramPct.toStringAsFixed(1)}%' : '--',
                   sub: online
                       ? '${KomariFormatters.formatBytes(st?.ram, decimals: 1)} / ${KomariFormatters.formatBytes(ramTotal, decimals: 1)}'
                       : KomariFormatters.formatBytes(ramTotal, decimals: 1),
@@ -681,7 +681,7 @@ class CompactServerNodeCard extends StatelessWidget {
             width: 7,
             height: 7,
             decoration: BoxDecoration(
-              color: online ? p.brandBright : p.danger,
+              color: online ? p.statusOk : p.danger,
               shape: BoxShape.circle,
             ),
           ),
@@ -757,6 +757,7 @@ Future<void> showTodayTrafficModal(
 }) {
   final p = context.sao;
   return showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     useSafeArea: true,
     backgroundColor: p.card,

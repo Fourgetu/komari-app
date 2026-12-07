@@ -62,6 +62,7 @@ class _AdminPingTasksPageState extends ConsumerState<AdminPingTasksPage> {
     final selected = Set<String>.from(existing?.clients ?? const []);
 
     final ok = await showModalBottomSheet<bool>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
