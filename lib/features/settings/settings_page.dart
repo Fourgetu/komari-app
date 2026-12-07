@@ -46,6 +46,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final servers = ref.watch(serversProvider);
     final active = servers.activeServer;
     final cluster = ref.watch(clusterProvider);
+    final widgetNodeSubtitle = settings.pinnedWidgetNodeName ??
+        (cluster.nodes.isNotEmpty
+            ? '默认：${cluster.nodes.first.name}'
+            : '尚未绑定节点');
 
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 36 + bottomInset),
@@ -274,10 +278,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 leading: Icon(Icons.widgets_outlined, color: p.brand),
                 title: const Text('单节点小组件目标'),
                 subtitle: Text(
-                  settings.pinnedWidgetNodeName ??
-                      (cluster.nodes.isNotEmpty
-                          ? '默认：${cluster.nodes.first.name}'
-                          : '尚未绑定节点'),
+                  !kIsWeb && Platform.isIOS
+                      ? '$widgetNodeSubtitle · 未在「编辑小组件」中选择节点时使用'
+                      : widgetNodeSubtitle,
                   style: TextStyle(fontSize: 12, color: p.textMuted),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),

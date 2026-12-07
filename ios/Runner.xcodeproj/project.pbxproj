@@ -12,15 +12,23 @@
 		2D8F2ED37B368D982C68DF90 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A716202075D99A5BFF68D18 /* Foundation.framework */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		4605B5784E7525CC843D30F5 /* KomariWidgetIntents.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9AF4C5805D02971F73FE632C /* KomariWidgetIntents.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		48DCB7758FC738F506B2AFB6 /* Intents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 815CF0847837B0832C04D5B8 /* Intents.framework */; };
+		4C7B36F9EA6EED53A4EF5057 /* KomariWidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA55B2EBA35738D8D86945E4 /* KomariWidgetStore.swift */; };
+		61D4DED7BF8415A1955F0D0C /* KomariWidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA55B2EBA35738D8D86945E4 /* KomariWidgetStore.swift */; };
 		725251EEF58242FC5B7C0019 /* KomariWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 351CC696A589D2BD8348B8AC /* KomariWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		95C51F07A7EF8AC2C1A1BC60 /* IntentHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73A79DA2FF102E6739B316D1 /* IntentHandler.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		B524E3350A548A7D869A4AE6 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A716202075D99A5BFF68D18 /* Foundation.framework */; };
 		D457BADE267A63B432F850A8 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 020F3AC4358CBB6BD335221D /* SwiftUI.framework */; };
 		DF5E58830ADDC183A67E552D /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8364350A2EFF11438A336179 /* WidgetKit.framework */; };
+		F8D6BBC7EE691BADC1CD7F48 /* KomariWidget.intentdefinition in Sources */ = {isa = PBXBuildFile; fileRef = E710C3D3639443B415934D68 /* KomariWidget.intentdefinition */; };
+		FD3934E5EA539DDCE58B052D /* KomariWidget.intentdefinition in Sources */ = {isa = PBXBuildFile; fileRef = E710C3D3639443B415934D68 /* KomariWidget.intentdefinition */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -38,6 +46,13 @@
 			remoteGlobalIDString = 35CF703D767734E56C51DF55;
 			remoteInfo = KomariWidgetExtension;
 		};
+		C7AA8999CABEB715DB1D7919 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 913DF7A177A51F7752A57465;
+			remoteInfo = KomariWidgetIntents;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -48,6 +63,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				725251EEF58242FC5B7C0019 /* KomariWidgetExtension.appex in Embed Foundation Extensions */,
+				4605B5784E7525CC843D30F5 /* KomariWidgetIntents.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -73,12 +89,15 @@
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		351CC696A589D2BD8348B8AC /* KomariWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KomariWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
+		57A65075F746FC0F279DC671 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		6A716202075D99A5BFF68D18 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		73A79DA2FF102E6739B316D1 /* IntentHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IntentHandler.swift; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		815CF0847837B0832C04D5B8 /* Intents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Intents.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Intents.framework; sourceTree = DEVELOPER_DIR; };
 		8364350A2EFF11438A336179 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		93793EF910A84FFB9D013CCB /* KomariWidgetExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = KomariWidgetExtension.entitlements; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
@@ -88,8 +107,12 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9AF4C5805D02971F73FE632C /* KomariWidgetIntents.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KomariWidgetIntents.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		9B6AD0E6CCB671474F4315D4 /* KomariWidgetIntents.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = KomariWidgetIntents.entitlements; sourceTree = "<group>"; };
 		B140C805D06724CBC31461C1 /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		BA55B2EBA35738D8D86945E4 /* KomariWidgetStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KomariWidgetStore.swift; sourceTree = "<group>"; };
 		BE698081EB441D33828DCA28 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		E710C3D3639443B415934D68 /* KomariWidget.intentdefinition */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.intentdefinition; path = KomariWidget.intentdefinition; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +131,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		986C12AC9F4C941D5CF269C9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B524E3350A548A7D869A4AE6 /* Foundation.framework in Frameworks */,
+				48DCB7758FC738F506B2AFB6 /* Intents.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -143,6 +175,8 @@
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				AEC69A2100C0FBE1264B5664 /* Frameworks */,
 				C58335D9CEAFD52120D3FD73 /* KomariWidgetExtension */,
+				CC5D012CD9CBFE0E2D576481 /* KomariShared */,
+				9E91C1BCE1D679AE559051E9 /* KomariWidgetIntents */,
 			);
 			sourceTree = "<group>";
 		};
@@ -152,6 +186,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				351CC696A589D2BD8348B8AC /* KomariWidgetExtension.appex */,
+				9AF4C5805D02971F73FE632C /* KomariWidgetIntents.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -173,6 +208,17 @@
 			path = Runner;
 			sourceTree = "<group>";
 		};
+		9E91C1BCE1D679AE559051E9 /* KomariWidgetIntents */ = {
+			isa = PBXGroup;
+			children = (
+				73A79DA2FF102E6739B316D1 /* IntentHandler.swift */,
+				57A65075F746FC0F279DC671 /* Info.plist */,
+				9B6AD0E6CCB671474F4315D4 /* KomariWidgetIntents.entitlements */,
+			);
+			name = KomariWidgetIntents;
+			path = KomariWidgetIntents;
+			sourceTree = "<group>";
+		};
 		AEC69A2100C0FBE1264B5664 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -187,6 +233,7 @@
 			isa = PBXGroup;
 			children = (
 				6A716202075D99A5BFF68D18 /* Foundation.framework */,
+				815CF0847837B0832C04D5B8 /* Intents.framework */,
 			);
 			name = iOS;
 			sourceTree = "<group>";
@@ -197,9 +244,19 @@
 				32CDAC6E6BCD2BE95FFD526D /* KomariWidgetBundle.swift */,
 				BE698081EB441D33828DCA28 /* Info.plist */,
 				93793EF910A84FFB9D013CCB /* KomariWidgetExtension.entitlements */,
+				E710C3D3639443B415934D68 /* KomariWidget.intentdefinition */,
 			);
 			name = KomariWidgetExtension;
 			path = KomariWidgetExtension;
+			sourceTree = "<group>";
+		};
+		CC5D012CD9CBFE0E2D576481 /* KomariShared */ = {
+			isa = PBXGroup;
+			children = (
+				BA55B2EBA35738D8D86945E4 /* KomariWidgetStore.swift */,
+			);
+			name = KomariShared;
+			path = KomariShared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -239,6 +296,23 @@
 			productReference = 351CC696A589D2BD8348B8AC /* KomariWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		913DF7A177A51F7752A57465 /* KomariWidgetIntents */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A828A52620D98C4A875E3835 /* Build configuration list for PBXNativeTarget "KomariWidgetIntents" */;
+			buildPhases = (
+				B6AE2B43C894EC632DAEC0CF /* Sources */,
+				986C12AC9F4C941D5CF269C9 /* Frameworks */,
+				030EE5BF02F9EFA17BB34D95 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KomariWidgetIntents;
+			productName = KomariWidgetIntents;
+			productReference = 9AF4C5805D02971F73FE632C /* KomariWidgetIntents.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		97C146ED1CF9000F007C117D /* Runner */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
@@ -255,6 +329,7 @@
 			);
 			dependencies = (
 				FC2C2F3CF8FC6DA63DA1BE84 /* PBXTargetDependency */,
+				7E020D0373E94727D9F73B68 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -303,11 +378,19 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				35CF703D767734E56C51DF55 /* KomariWidgetExtension */,
+				913DF7A177A51F7752A57465 /* KomariWidgetIntents */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		030EE5BF02F9EFA17BB34D95 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		331C807F294A63A400263BE5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -375,6 +458,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				09F5618DAE4A93A8DAAFF281 /* KomariWidgetBundle.swift in Sources */,
+				61D4DED7BF8415A1955F0D0C /* KomariWidgetStore.swift in Sources */,
+				F8D6BBC7EE691BADC1CD7F48 /* KomariWidget.intentdefinition in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -396,6 +481,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B6AE2B43C894EC632DAEC0CF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4C7B36F9EA6EED53A4EF5057 /* KomariWidgetStore.swift in Sources */,
+				95C51F07A7EF8AC2C1A1BC60 /* IntentHandler.swift in Sources */,
+				FD3934E5EA539DDCE58B052D /* KomariWidget.intentdefinition in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -403,6 +498,12 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		7E020D0373E94727D9F73B68 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = KomariWidgetIntents;
+			target = 913DF7A177A51F7752A57465 /* KomariWidgetIntents */;
+			targetProxy = C7AA8999CABEB715DB1D7919 /* PBXContainerItemProxy */;
 		};
 		FC2C2F3CF8FC6DA63DA1BE84 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -517,6 +618,7 @@
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KomariWidgetExtension/Info.plist;
+				INTENTS_CODEGEN_LANGUAGE = Swift;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -582,6 +684,64 @@
 			};
 			name = Profile;
 		};
+		5568B7A9CFCE7A0B6369698A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = KomariWidgetIntents/KomariWidgetIntents.entitlements;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KomariWidgetIntents/Info.plist;
+				INTENTS_CODEGEN_LANGUAGE = Swift;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.komari.komariApp.KomariWidgetIntents;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		5A6838C291230BA8A58BA4A8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = KomariWidgetIntents/KomariWidgetIntents.entitlements;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KomariWidgetIntents/Info.plist;
+				INTENTS_CODEGEN_LANGUAGE = Swift;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.komari.komariApp.KomariWidgetIntents;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		7A9138D6DDBBF346FEFA86AA /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -591,6 +751,7 @@
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KomariWidgetExtension/Info.plist;
+				INTENTS_CODEGEN_LANGUAGE = Swift;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -608,6 +769,35 @@
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
+		};
+		7D91F50C459C97FE28CED660 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = KomariWidgetIntents/KomariWidgetIntents.entitlements;
+				CURRENT_PROJECT_VERSION = 3;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KomariWidgetIntents/Info.plist;
+				INTENTS_CODEGEN_LANGUAGE = Swift;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.komari.komariApp.KomariWidgetIntents;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
 		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -778,6 +968,7 @@
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KomariWidgetExtension/Info.plist;
+				INTENTS_CODEGEN_LANGUAGE = Swift;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -835,6 +1026,16 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A828A52620D98C4A875E3835 /* Build configuration list for PBXNativeTarget "KomariWidgetIntents" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5568B7A9CFCE7A0B6369698A /* Release */,
+				5A6838C291230BA8A58BA4A8 /* Debug */,
+				7D91F50C459C97FE28CED660 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

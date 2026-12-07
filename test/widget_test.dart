@@ -63,6 +63,13 @@ void main() {
         memTotal: 1024,
         diskTotal: 4096,
       );
+      final secondNode = NodeInfo(
+        uuid: 'node-2',
+        name: 'Los-Angeles',
+        region: 'US',
+        memTotal: 2048,
+        diskTotal: 8192,
+      );
       final server = ServerProfile(
         id: 'site-1',
         name: 'Test site',
@@ -72,7 +79,7 @@ void main() {
       final payload = KomariWidgetSync.buildPayload(
         server: server,
         siteTitle: 'Komari test',
-        nodes: [node],
+        nodes: [node, secondNode],
         statuses: {
           node.uuid: NodeStatus(
             uuid: node.uuid,
@@ -84,6 +91,17 @@ void main() {
             diskTotal: 4096,
             netIn: 100,
             netOut: 200,
+          ),
+          secondNode.uuid: NodeStatus(
+            uuid: secondNode.uuid,
+            online: false,
+            cpu: 0,
+            ram: 0,
+            ramTotal: 2048,
+            disk: 0,
+            diskTotal: 8192,
+            netIn: 0,
+            netOut: 0,
           ),
         },
         settings: const AppSettings(),
@@ -111,9 +129,20 @@ void main() {
           'node_speed',
           'node_updated',
           'snapshot_written_at',
+          'nodes_json',
         ]),
       );
       expect(payload['node_name'], '${node.flagEmoji} ${node.name}');
+      final serializedNodes =
+          (jsonDecode(payload['nodes_json']! as String) as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      expect(
+        serializedNodes.map((fields) => [fields['uuid'], fields['name']]),
+        [
+          [node.uuid, '${node.flagEmoji} ${node.name}'],
+          [secondNode.uuid, '${secondNode.flagEmoji} ${secondNode.name}'],
+        ],
+      );
       expect(
         DateTime.tryParse(payload['snapshot_written_at']! as String),
         isNotNull,
