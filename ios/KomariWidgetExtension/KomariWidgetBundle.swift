@@ -3,6 +3,38 @@ import WidgetKit
 
 private let kKomariAppGroupId = "group.com.komari.komariApp"
 
+private struct KomariWidgetStore {
+    let hasGroupContainer: Bool
+    private let snapshot: [String: Any]
+    private let defaults: UserDefaults?
+
+    init() {
+        let containerURL = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: kKomariAppGroupId)
+        hasGroupContainer = containerURL != nil
+        if let snapshotURL = containerURL?.appendingPathComponent("komari_widget.json"),
+           let data = try? Data(contentsOf: snapshotURL),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            snapshot = json
+        } else {
+            snapshot = [:]
+        }
+        defaults = UserDefaults(suiteName: kKomariAppGroupId)
+    }
+
+    func string(forKey key: String) -> String? {
+        (snapshot[key] as? String) ?? defaults?.string(forKey: key)
+    }
+
+    func integer(forKey key: String) -> Int? {
+        (snapshot[key] as? Int) ?? defaults?.integer(forKey: key)
+    }
+
+    func bool(forKey key: String) -> Bool? {
+        (snapshot[key] as? Bool) ?? defaults?.bool(forKey: key)
+    }
+}
+
 // MARK: - Shared Palette & iOS 15+ Background Compatibility
 
 private struct SaoWidgetPalette {
@@ -83,17 +115,18 @@ struct ClusterOverviewEntry: TimelineEntry {
     let updated: String
 
     static func loadFromDefaults(date: Date = Date()) -> ClusterOverviewEntry {
-        let defaults = UserDefaults(suiteName: kKomariAppGroupId)
+        let store = KomariWidgetStore()
         return ClusterOverviewEntry(
             date: date,
-            title: defaults?.string(forKey: "cluster_title") ?? "Komari Monitor",
-            online: defaults?.string(forKey: "cluster_online") ?? "-- / -- 在线",
-            offlineCount: defaults?.integer(forKey: "cluster_offline_count") ?? 0,
-            cpu: defaults?.string(forKey: "cluster_cpu") ?? "0.0%",
-            cpuInt: defaults?.integer(forKey: "cluster_cpu_int") ?? 0,
-            speed: defaults?.string(forKey: "cluster_speed") ?? "↑ 0B/s  ↓ 0B/s",
-            expiry: defaults?.string(forKey: "cluster_expiry") ?? "等待同步",
-            updated: defaults?.string(forKey: "cluster_updated") ?? "点击打开"
+            title: store.string(forKey: "cluster_title") ?? "Komari Monitor",
+            online: store.string(forKey: "cluster_online") ?? "-- / -- 在线",
+            offlineCount: store.integer(forKey: "cluster_offline_count") ?? 0,
+            cpu: store.string(forKey: "cluster_cpu") ?? "0.0%",
+            cpuInt: store.integer(forKey: "cluster_cpu_int") ?? 0,
+            speed: store.string(forKey: "cluster_speed") ?? "↑ 0B/s  ↓ 0B/s",
+            expiry: store.string(forKey: "cluster_expiry") ?? "等待同步",
+            updated: store.string(forKey: "cluster_updated")
+                ?? (store.hasGroupContainer ? "点击打开" : "App Group 不可用")
         )
     }
 
@@ -218,19 +251,20 @@ struct NodeStatusEntry: TimelineEntry {
     let updated: String
 
     static func loadFromDefaults(date: Date = Date()) -> NodeStatusEntry {
-        let defaults = UserDefaults(suiteName: kKomariAppGroupId)
+        let store = KomariWidgetStore()
         return NodeStatusEntry(
             date: date,
-            uuid: defaults?.string(forKey: "node_uuid") ?? "",
-            name: defaults?.string(forKey: "node_name") ?? "未绑定节点",
-            status: defaults?.string(forKey: "node_status") ?? "待机",
-            online: defaults?.bool(forKey: "node_online") ?? false,
-            cpuText: defaults?.string(forKey: "node_cpu_text") ?? "--",
-            cpuInt: defaults?.integer(forKey: "node_cpu_int") ?? 0,
-            ramText: defaults?.string(forKey: "node_ram_text") ?? "--",
-            ramInt: defaults?.integer(forKey: "node_ram_int") ?? 0,
-            speed: defaults?.string(forKey: "node_speed") ?? "打开 APP 同步",
-            updated: defaults?.string(forKey: "node_updated") ?? "--:--"
+            uuid: store.string(forKey: "node_uuid") ?? "",
+            name: store.string(forKey: "node_name") ?? "未绑定节点",
+            status: store.string(forKey: "node_status") ?? "待机",
+            online: store.bool(forKey: "node_online") ?? false,
+            cpuText: store.string(forKey: "node_cpu_text") ?? "--",
+            cpuInt: store.integer(forKey: "node_cpu_int") ?? 0,
+            ramText: store.string(forKey: "node_ram_text") ?? "--",
+            ramInt: store.integer(forKey: "node_ram_int") ?? 0,
+            speed: store.string(forKey: "node_speed")
+                ?? (store.hasGroupContainer ? "打开 APP 同步" : "App Group 不可用"),
+            updated: store.string(forKey: "node_updated") ?? "--:--"
         )
     }
 

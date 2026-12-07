@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart';
 
@@ -20,6 +22,9 @@ class KomariWidgetSync {
   static const nodeAndroidName = 'NodeStatusWidgetProvider';
   static const clusterIosKind = 'ClusterOverviewWidget';
   static const nodeIosKind = 'NodeStatusWidget';
+  static const _widgetBridge = MethodChannel(
+    'com.komari.komariApp/widget_bridge',
+  );
 
   static bool _iosGroupConfigured = false;
 
@@ -58,6 +63,67 @@ class KomariWidgetSync {
     if (!_isMobilePlatform) return;
     await ensureInitialized();
 
+    final payload = buildPayload(
+      server: server,
+      siteTitle: siteTitle,
+      nodes: nodes,
+      statuses: statuses,
+      settings: settings,
+    );
+    final saves = <Future<void>>[];
+    for (final entry in payload.entries) {
+      final value = entry.value;
+      if (value is String) {
+        saves.add(
+          HomeWidget.saveWidgetData<String>(
+            entry.key,
+            value,
+          ).then<void>((_) {}),
+        );
+      } else if (value is int) {
+        saves.add(
+          HomeWidget.saveWidgetData<int>(entry.key, value).then<void>((_) {}),
+        );
+      } else if (value is bool) {
+        saves.add(
+          HomeWidget.saveWidgetData<bool>(entry.key, value).then<void>((_) {}),
+        );
+      } else {
+        throw StateError('Unsupported widget data type: ${value.runtimeType}');
+      }
+    }
+    await Future.wait(saves);
+
+    if (Platform.isIOS) {
+      try {
+        await _widgetBridge.invokeMethod<void>('writeSnapshot', {
+          'json': jsonEncode(payload),
+        });
+      } catch (error) {
+        debugPrint('Widget snapshot write failed: $error');
+      }
+    }
+
+    await Future.wait([
+      HomeWidget.updateWidget(
+        androidName: clusterAndroidName,
+        iOSName: clusterIosKind,
+      ),
+      HomeWidget.updateWidget(
+        androidName: nodeAndroidName,
+        iOSName: nodeIosKind,
+      ),
+    ]);
+  }
+
+  @visibleForTesting
+  static Map<String, Object> buildPayload({
+    required ServerProfile server,
+    required String siteTitle,
+    required List<NodeInfo> nodes,
+    required Map<String, NodeStatus> statuses,
+    required AppSettings settings,
+  }) {
     final bundles = [
       for (final n in nodes) NodeBundle(info: n, status: statuses[n.uuid]),
     ];
@@ -76,31 +142,20 @@ class KomariWidgetSync {
           return d != null && d <= settings.expiryWarningDays && d >= -30;
         })
         .length;
-    final updatedStr = DateFormat('HH:mm').format(DateTime.now());
-
-    // Cluster overview widget keys
-    await Future.wait([
-      HomeWidget.saveWidgetData<String>('cluster_title', siteTitle),
-      HomeWidget.saveWidgetData<String>(
-        'cluster_online',
-        '$onlineCount / $totalCount 在线',
-      ),
-      HomeWidget.saveWidgetData<int>('cluster_offline_count', offlineCount),
-      HomeWidget.saveWidgetData<String>(
-        'cluster_cpu',
-        '${avgCpu.toStringAsFixed(1)}%',
-      ),
-      HomeWidget.saveWidgetData<int>('cluster_cpu_int', avgCpu.round().clamp(0, 100)),
-      HomeWidget.saveWidgetData<String>(
-        'cluster_speed',
-        '↑ ${KomariFormatters.formatCompactSpeed(netUp)}  ↓ ${KomariFormatters.formatCompactSpeed(netDown)}',
-      ),
-      HomeWidget.saveWidgetData<String>(
-        'cluster_expiry',
-        expiringCount > 0 ? '$expiringCount 台临期' : '状态健康',
-      ),
-      HomeWidget.saveWidgetData<String>('cluster_updated', '更新 $updatedStr'),
-    ]);
+    final writtenAt = DateTime.now();
+    final updatedStr = DateFormat('HH:mm').format(writtenAt);
+    final payload = <String, Object>{
+      'cluster_title': siteTitle,
+      'cluster_online': '$onlineCount / $totalCount 在线',
+      'cluster_offline_count': offlineCount.toInt(),
+      'cluster_cpu': '${avgCpu.toStringAsFixed(1)}%',
+      'cluster_cpu_int': avgCpu.round().clamp(0, 100).toInt(),
+      'cluster_speed':
+          '↑ ${KomariFormatters.formatCompactSpeed(netUp)}  ↓ ${KomariFormatters.formatCompactSpeed(netDown)}',
+      'cluster_expiry': expiringCount > 0 ? '$expiringCount 台临期' : '状态健康',
+      'cluster_updated': '更新 $updatedStr',
+      'snapshot_written_at': writtenAt.toIso8601String(),
+    };
 
     // Single-node widget keys (use pinned node when matching active server, else first node)
     NodeBundle? target;
@@ -117,46 +172,39 @@ class KomariWidgetSync {
       final st = target.status;
       final cpuPct = target.isOnline ? target.cpu : 0.0;
       final ramPct = target.isOnline ? target.ramPct : 0.0;
-      await Future.wait([
-        HomeWidget.saveWidgetData<String>('node_uuid', target.info.uuid),
-        HomeWidget.saveWidgetData<String>(
-          'node_name',
-          '${target.info.flagEmoji} ${target.info.name}',
-        ),
-        HomeWidget.saveWidgetData<String>(
-          'node_status',
-          target.isOnline ? '在线' : '离线',
-        ),
-        HomeWidget.saveWidgetData<bool>('node_online', target.isOnline),
-        HomeWidget.saveWidgetData<String>(
-          'node_cpu_text',
-          target.isOnline ? '${cpuPct.toStringAsFixed(0)}%' : '--',
-        ),
-        HomeWidget.saveWidgetData<int>('node_cpu_int', cpuPct.round().clamp(0, 100)),
-        HomeWidget.saveWidgetData<String>(
-          'node_ram_text',
-          target.isOnline ? '${ramPct.toStringAsFixed(0)}%' : '--',
-        ),
-        HomeWidget.saveWidgetData<int>('node_ram_int', ramPct.round().clamp(0, 100)),
-        HomeWidget.saveWidgetData<String>(
-          'node_speed',
-          target.isOnline
-              ? '↑ ${KomariFormatters.formatCompactSpeed(st?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(st?.netIn)}'
-              : '节点当前离线',
-        ),
-        HomeWidget.saveWidgetData<String>('node_updated', updatedStr),
-      ]);
+      payload.addAll({
+        'node_uuid': target.info.uuid,
+        'node_name': '${target.info.flagEmoji} ${target.info.name}',
+        'node_status': target.isOnline ? '在线' : '离线',
+        'node_online': target.isOnline,
+        'node_cpu_text': target.isOnline
+            ? '${cpuPct.toStringAsFixed(0)}%'
+            : '--',
+        'node_cpu_int': cpuPct.round().clamp(0, 100).toInt(),
+        'node_ram_text': target.isOnline
+            ? '${ramPct.toStringAsFixed(0)}%'
+            : '--',
+        'node_ram_int': ramPct.round().clamp(0, 100).toInt(),
+        'node_speed': target.isOnline
+            ? '↑ ${KomariFormatters.formatCompactSpeed(st?.netOut)} · ↓ ${KomariFormatters.formatCompactSpeed(st?.netIn)}'
+            : '节点当前离线',
+        'node_updated': updatedStr,
+      });
     }
 
-    await Future.wait([
-      HomeWidget.updateWidget(
-        androidName: clusterAndroidName,
-        iOSName: clusterIosKind,
-      ),
-      HomeWidget.updateWidget(
-        androidName: nodeAndroidName,
-        iOSName: nodeIosKind,
-      ),
-    ]);
+    return payload;
+  }
+
+  static Future<Map<String, Object?>> diagnose() async {
+    if (kIsWeb || !Platform.isIOS) return {'error': 'iOS only'};
+
+    try {
+      return await _widgetBridge.invokeMapMethod<String, Object?>('diagnose') ??
+          {'error': 'No response from widget bridge'};
+    } on PlatformException catch (error) {
+      return {'error': error.message ?? error.code};
+    } catch (error) {
+      return {'error': '$error'};
+    }
   }
 }

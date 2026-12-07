@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -308,6 +309,60 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   }
                 },
               ),
+              if (!kIsWeb && Platform.isIOS) ...[
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    Icons.health_and_safety_outlined,
+                    color: p.brand,
+                  ),
+                  title: const Text('小组件诊断'),
+                  subtitle: const Text('检查 App 与小组件之间的共享存储'),
+                  onTap: () async {
+                    if (active != null) {
+                      await KomariWidgetSync.syncClusterAndNode(
+                        server: active,
+                        cluster: cluster,
+                        settings: settings,
+                      );
+                    }
+                    final diagnostics = await KomariWidgetSync.diagnose();
+                    if (!context.mounted) return;
+
+                    final groupPath =
+                        diagnostics['groupContainerPath'] as String?;
+                    final snapshotExists =
+                        diagnostics['snapshotExists'] == true;
+                    final modifiedAt = snapshotExists
+                        ? DateTime.tryParse(
+                            diagnostics['snapshotModified'] as String? ?? '',
+                          )?.toLocal()
+                        : null;
+                    final nodeName = diagnostics['defaultsNodeName'] as String?;
+                    final error = diagnostics['error']?.toString();
+                    final lines = <String>[
+                      'App Group 容器：${groupPath?.isNotEmpty == true ? groupPath : '不可用'}',
+                      '共享文件：${modifiedAt == null ? '未写入' : '已写入 ${DateFormat('HH:mm:ss').format(modifiedAt)}'}',
+                      '共享偏好：${diagnostics['defaultsRoundtrip'] == true ? '正常' : '失败'}',
+                      '当前节点：${nodeName?.isNotEmpty == true ? nodeName : '无'}',
+                      if (error != null && error.isNotEmpty) '错误：$error',
+                    ];
+                    await showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('小组件诊断'),
+                        content: SelectableText(lines.join('\n')),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            child: const Text('关闭'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
             ],
           ),
         ),

@@ -41,7 +41,13 @@ jobs:
         run: |
           brew install ldid
           APP=build/ios/iphoneos/Runner.app
-          ldid -Sios/KomariWidgetExtension/KomariWidgetExtension.entitlements \
+          WIDGET_ENT="$RUNNER_TEMP/widget-trollstore.entitlements"
+          cp ios/KomariWidgetExtension/KomariWidgetExtension.entitlements "$WIDGET_ENT"
+          /usr/libexec/PlistBuddy \
+            -c "Add :application-identifier string TROLLTROLL.*" \
+            -c "Add :com.apple.developer.team-identifier string TROLLTROLL" \
+            "$WIDGET_ENT"
+          ldid -S"$WIDGET_ENT" \
             "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension"
           # Same fallback keys TrollStore applies to entitlement-less apps, so existing
           # Keychain items (API keys / session tokens) stay readable after upgrading.
@@ -59,6 +65,7 @@ jobs:
           ldid -e "$APP/Runner" | grep -q group.com.komari.komariApp
           ldid -e "$APP/Runner" | grep -q TROLLTROLL
           ldid -e "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension" | grep -q group.com.komari.komariApp
+          ldid -e "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension" | grep -q TROLLTROLL
 
       - name: Package unsigned IPA
         run: |
