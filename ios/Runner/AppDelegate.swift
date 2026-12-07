@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import UserNotifications
+import WidgetKit
 import workmanager_apple
 
 @main
@@ -71,6 +72,7 @@ import workmanager_apple
         let snapshotURL = containerURL.appendingPathComponent("komari_widget.json")
         do {
           try json.write(to: snapshotURL, atomically: true, encoding: .utf8)
+          WidgetCenter.shared.reloadAllTimelines()
           result(snapshotURL.path)
         } catch {
           result(
@@ -112,6 +114,22 @@ import workmanager_apple
           "snapshotModified": snapshotModified,
           "defaultsRoundtrip": defaultsRoundtrip,
           "defaultsNodeName": NSNull(),
+          "widget_cluster_probe": AppDelegate.readProbe(
+            source: "widget_cluster",
+            containerURL: containerURL
+          ),
+          "widget_node_probe": AppDelegate.readProbe(
+            source: "widget_node",
+            containerURL: containerURL
+          ),
+          "widget_node_snapshot_probe": AppDelegate.readProbe(
+            source: "widget_node_snapshot",
+            containerURL: containerURL
+          ),
+          "intents_probe": AppDelegate.readProbe(
+            source: "intents",
+            containerURL: containerURL
+          ),
         ]
         if let containerURL {
           diagnostics["groupContainerPath"] = containerURL.path
@@ -125,5 +143,17 @@ import workmanager_apple
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+
+  private static func readProbe(source: String, containerURL: URL?) -> Any {
+    guard let containerURL else { return NSNull() }
+    let probeURL = containerURL.appendingPathComponent("widget_probe_\(source).json")
+    guard let data = try? Data(contentsOf: probeURL),
+          let object = try? JSONSerialization.jsonObject(with: data),
+          let probe = object as? [String: Any]
+    else {
+      return NSNull()
+    }
+    return probe
   }
 }

@@ -90,7 +90,8 @@ struct ClusterOverviewEntry: TimelineEntry {
             cpu: store.string(forKey: "cluster_cpu") ?? "0.0%",
             cpuInt: store.integer(forKey: "cluster_cpu_int") ?? 0,
             speed: store.string(forKey: "cluster_speed") ?? "↑ 0B/s  ↓ 0B/s",
-            expiry: store.string(forKey: "cluster_expiry") ?? "等待同步",
+            expiry: store.string(forKey: "cluster_expiry")
+                ?? store.noDataMessage(fallback: "等待同步"),
             updated: store.string(forKey: "cluster_updated")
                 ?? (store.hasGroupContainer ? "点击打开" : "App Group 不可用")
         )
@@ -120,6 +121,7 @@ struct ClusterOverviewProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<ClusterOverviewEntry>) -> Void) {
         let now = Date()
+        KomariWidgetStore().writeProbe(source: "widget_cluster")
         let entry = ClusterOverviewEntry.loadFromDefaults(date: now)
         let nextUpdate = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
@@ -229,7 +231,9 @@ struct NodeStatusEntry: TimelineEntry {
             ramText: store.string(forKey: "node_ram_text") ?? "--",
             ramInt: store.integer(forKey: "node_ram_int") ?? 0,
             speed: store.string(forKey: "node_speed")
-                ?? (store.hasGroupContainer ? "打开 APP 同步" : "App Group 不可用"),
+                ?? store.noDataMessage(
+                    fallback: store.hasGroupContainer ? "打开 APP 同步" : "App Group 不可用"
+                ),
             updated: store.string(forKey: "node_updated") ?? "--:--"
         )
     }
@@ -259,7 +263,19 @@ struct NodeStatusProvider: IntentTimelineProvider {
         in context: Context,
         completion: @escaping (NodeStatusEntry) -> Void
     ) {
-        completion(context.isPreview ? .placeholder : entry(for: configuration))
+        guard !context.isPreview else {
+            completion(.placeholder)
+            return
+        }
+
+        let store = KomariWidgetStore()
+        store.writeProbe(source: "widget_node_snapshot")
+        let configuredUUID = configuration.node?.identifier
+        store.writeProbe(
+            source: "widget_node_snapshot",
+            configuredUUID: configuredUUID
+        )
+        completion(entry(for: configuration, configuredUUID: configuredUUID))
     }
 
     func getTimeline(
@@ -267,18 +283,27 @@ struct NodeStatusProvider: IntentTimelineProvider {
         in context: Context,
         completion: @escaping (Timeline<NodeStatusEntry>) -> Void
     ) {
+        let store = KomariWidgetStore()
+        store.writeProbe(source: "widget_node")
+        let configuredUUID = configuration.node?.identifier
+        store.writeProbe(source: "widget_node", configuredUUID: configuredUUID)
         let now = Date()
-        let entry = entry(for: configuration, date: now)
+        let entry = entry(
+            for: configuration,
+            configuredUUID: configuredUUID,
+            date: now
+        )
         let nextUpdate = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
     }
 
     private func entry(
         for configuration: SelectNodeIntent,
+        configuredUUID: String?,
         date: Date = Date()
     ) -> NodeStatusEntry {
         let store = KomariWidgetStore()
-        guard let uuid = configuration.node?.identifier else {
+        guard let uuid = configuredUUID else {
             return .loadFromDefaults(date: date)
         }
 
