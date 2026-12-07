@@ -158,6 +158,17 @@ class KomariWidgetSync {
       'nodes_json': jsonEncode(bundles.map(_nodeFields).toList()),
     };
 
+    if (bundles.isEmpty) {
+      payload.addAll({
+        'cluster_online': '暂无节点数据',
+        'cluster_offline_count': 0,
+        'cluster_cpu': '--',
+        'cluster_cpu_int': 0,
+        'cluster_speed': '--',
+        'cluster_expiry': '暂无数据',
+      });
+    }
+
     // Single-node widget keys (use pinned node when matching active server, else first node)
     NodeBundle? target;
     if (settings.pinnedWidgetNodeUuid != null &&

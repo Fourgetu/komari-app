@@ -165,6 +165,8 @@ void main() {
 
       expect(payload['nodes_json'], '[]');
       expect(payload['node_uuid'], '');
+      expect(payload['cluster_online'], '暂无节点数据');
+      expect(payload['cluster_expiry'], '暂无数据');
     });
   });
 
