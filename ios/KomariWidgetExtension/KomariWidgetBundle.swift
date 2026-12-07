@@ -58,22 +58,25 @@ private struct RingGauge: View {
     let label: String
     let diameter: CGFloat
     let higherIsBetter: Bool
+    let available: Bool
 
     init(
         value: Int,
         label: String,
         diameter: CGFloat,
-        higherIsBetter: Bool = false
+        higherIsBetter: Bool = false,
+        available: Bool = true
     ) {
         self.value = value
         self.label = label
         self.diameter = diameter
         self.higherIsBetter = higherIsBetter
+        self.available = available
     }
 
     var body: some View {
         let palette = SaoWidgetPalette.resolve(colorScheme)
-        let value = max(0, min(100, self.value))
+        let value = available ? max(0, min(100, self.value)) : 0
         VStack(spacing: 2) {
             ZStack {
                 Circle()
@@ -81,17 +84,19 @@ private struct RingGauge: View {
                         palette.trackBackground,
                         style: StrokeStyle(lineWidth: 3.5)
                     )
-                Circle()
-                    .trim(from: 0, to: CGFloat(value) / 100)
-                    .stroke(
-                        SaoWidgetPalette.ringColor(
-                            for: value,
-                            higherIsBetter: higherIsBetter
-                        ),
-                        style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                Text("\(value)%")
+                if available {
+                    Circle()
+                        .trim(from: 0, to: CGFloat(value) / 100)
+                        .stroke(
+                            SaoWidgetPalette.ringColor(
+                                for: value,
+                                higherIsBetter: higherIsBetter
+                            ),
+                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                }
+                Text(available ? "\(value)%" : "--")
                     .font(.system(size: max(8, diameter * 0.22), weight: .semibold).monospacedDigit())
                     .foregroundColor(palette.textPrimary)
                     .lineLimit(1)
@@ -116,6 +121,7 @@ private struct LoadRings: View {
     let load15: Double
     let cores: Int
     let diameter: CGFloat
+    let available: Bool
 
     var body: some View {
         let palette = SaoWidgetPalette.resolve(colorScheme)
@@ -141,7 +147,9 @@ private struct LoadRings: View {
         inset: CGFloat,
         palette: SaoWidgetPalette
     ) -> some View {
-        let ratio = min(max(load / Double(max(1, cores)), 0), 1)
+        let ratio = available
+            ? min(max(load / Double(max(1, cores)), 0), 1)
+            : 0
         let percent = Int((ratio * 100).rounded())
         return ZStack {
             Circle()
@@ -149,13 +157,15 @@ private struct LoadRings: View {
                     palette.trackBackground,
                     style: StrokeStyle(lineWidth: 2.5)
                 )
-            Circle()
-                .trim(from: 0, to: ratio)
-                .stroke(
-                    SaoWidgetPalette.ringColor(for: percent),
-                    style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
+            if available {
+                Circle()
+                    .trim(from: 0, to: ratio)
+                    .stroke(
+                        SaoWidgetPalette.ringColor(for: percent),
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+            }
         }
         .padding(inset)
     }
@@ -786,9 +796,24 @@ struct NodeStatusWidgetView: View {
             Spacer(minLength: 3)
 
             HStack(spacing: 1) {
-                RingGauge(value: entry.cpuInt, label: "CPU", diameter: diameter)
-                RingGauge(value: entry.ramInt, label: "内存", diameter: diameter)
-                RingGauge(value: entry.diskInt, label: "磁盘", diameter: diameter)
+                RingGauge(
+                    value: entry.cpuInt,
+                    label: "CPU",
+                    diameter: diameter,
+                    available: entry.online
+                )
+                RingGauge(
+                    value: entry.ramInt,
+                    label: "内存",
+                    diameter: diameter,
+                    available: entry.online
+                )
+                RingGauge(
+                    value: entry.diskInt,
+                    label: "磁盘",
+                    diameter: diameter,
+                    available: entry.online
+                )
             }
             .frame(height: diameter + 13)
             Spacer(minLength: 3)
@@ -851,12 +876,33 @@ struct NodeStatusWidgetView: View {
                     load5: entry.load5,
                     load15: entry.load15,
                     cores: entry.cores,
-                    diameter: diameter
+                    diameter: diameter,
+                    available: entry.online
                 )
-                RingGauge(value: entry.cpuInt, label: "CPU", diameter: diameter)
-                RingGauge(value: entry.ramInt, label: "内存", diameter: diameter)
-                RingGauge(value: entry.swapInt, label: "Swap", diameter: diameter)
-                RingGauge(value: entry.diskInt, label: "磁盘", diameter: diameter)
+                RingGauge(
+                    value: entry.cpuInt,
+                    label: "CPU",
+                    diameter: diameter,
+                    available: entry.online
+                )
+                RingGauge(
+                    value: entry.ramInt,
+                    label: "内存",
+                    diameter: diameter,
+                    available: entry.online
+                )
+                RingGauge(
+                    value: entry.swapInt,
+                    label: "Swap",
+                    diameter: diameter,
+                    available: entry.online
+                )
+                RingGauge(
+                    value: entry.diskInt,
+                    label: "磁盘",
+                    diameter: diameter,
+                    available: entry.online
+                )
             }
             .frame(height: diameter + 13)
             Spacer(minLength: 2)
