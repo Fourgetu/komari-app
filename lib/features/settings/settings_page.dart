@@ -230,6 +230,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     .update((s) => s.copyWith(compactCards: v)),
               ),
               const Divider(height: 1),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('在线查询节点厂商 / ASN', style: TextStyle(fontSize: 14)),
+                subtitle: Text(
+                  '通过 ip.sb / ipinfo / ipwho / ipapi 反查公网 IP（30 天缓存）；关闭或访客模式下仅离线关键词识别',
+                  style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                ),
+                value: settings.enableIpGeoLookup,
+                onChanged: (v) => ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(enableIpGeoLookup: v)),
+              ),
+              const Divider(height: 1),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('实时刷新间隔', style: TextStyle(fontSize: 14)),
@@ -599,6 +612,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('本地快照缓存已清除')),
+                    );
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.dns_outlined, color: p.textSecondary),
+                title: const Text('清除厂商 IP 缓存'),
+                subtitle: Text('清空已缓存的城市、厂商与 ASN（30 天缓存）', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+                onTap: () async {
+                  final count = await ref.read(nodeProviderServiceProvider).clearCache();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          count > 0 ? '已清除 $count 条厂商 IP 缓存' : '当前没有厂商 IP 缓存',
+                        ),
+                      ),
                     );
                   }
                 },

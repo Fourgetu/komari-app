@@ -14,6 +14,7 @@ import '../core/storage/secure_vault.dart';
 import '../core/storage/snapshot_cache.dart';
 import '../core/utils/currency_service.dart';
 import '../core/utils/formatters.dart';
+import '../core/utils/node_provider_service.dart';
 import '../data/models/app_settings.dart';
 import '../data/models/komari_models.dart';
 import '../data/models/server_profile.dart';
@@ -35,6 +36,10 @@ final snapshotCacheProvider = Provider<SnapshotCache>(
 
 final currencyServiceProvider = Provider<CurrencyService>(
   (ref) => CurrencyService(ref.watch(snapshotCacheProvider)),
+);
+
+final nodeProviderServiceProvider = Provider<NodeProviderService>(
+  (ref) => NodeProviderService(ref.watch(snapshotCacheProvider)),
 );
 
 // ---------------------------------------------------------------------------

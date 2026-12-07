@@ -27,6 +27,8 @@ class SnapshotCache {
   final SharedPreferences _prefs;
 
   static String _key(String serverId) => 'komari_snapshot_$serverId';
+  static String _ipGeoKey(String ip) => 'komari_ipgeo_v1_${ip.trim()}';
+  static const _ipGeoPrefix = 'komari_ipgeo_v1_';
   static const _ratesKey = 'komari_fx_rates_usd';
   static const _ratesAtKey = 'komari_fx_rates_at';
 
@@ -123,5 +125,31 @@ class SnapshotCache {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<void> saveIpGeo(String ip, Map<String, dynamic> entry) async {
+    await _prefs.setString(_ipGeoKey(ip), jsonEncode(entry));
+  }
+
+  Map<String, dynamic>? loadIpGeo(String ip) {
+    final raw = _prefs.getString(_ipGeoKey(ip));
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<int> clearIpGeoCache() async {
+    final keys = _prefs
+        .getKeys()
+        .where((k) => k.startsWith(_ipGeoPrefix))
+        .toList();
+    for (final k in keys) {
+      await _prefs.remove(k);
+    }
+    return keys.length;
   }
 }
