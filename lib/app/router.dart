@@ -1,4 +1,7 @@
+import 'dart:ui';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,12 +124,53 @@ class _KomariShell extends ConsumerWidget {
     final server = ref.watch(activeServerProvider);
     final cluster = ref.watch(clusterProvider);
     final settings = ref.watch(settingsProvider);
+    final visible = cluster.me.isAdmin ? [0, 1, 2, 3] : [0, 1, 3];
+    var selectedIndex = visible.indexOf(shell.currentIndex);
+    if (selectedIndex < 0) {
+      selectedIndex = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) shell.goBranch(0);
+      });
+    }
 
     final title = cluster.publicInfo?.sitename.isNotEmpty == true
         ? cluster.publicInfo!.sitename
         : (server?.displayTitle ?? 'Komari');
+    final destinations = [
+      const NavigationDestination(
+        icon: Icon(Icons.dashboard_outlined),
+        selectedIcon: Icon(Icons.dashboard_rounded),
+        label: '总览',
+      ),
+      NavigationDestination(
+        icon: Badge(
+          isLabelVisible: cluster.offlineCount > 0,
+          backgroundColor: p.danger,
+          label: Text('${cluster.offlineCount}'),
+          child: const Icon(Icons.dns_outlined),
+        ),
+        selectedIcon: Badge(
+          isLabelVisible: cluster.offlineCount > 0,
+          backgroundColor: p.danger,
+          label: Text('${cluster.offlineCount}'),
+          child: const Icon(Icons.dns_rounded),
+        ),
+        label: '节点',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.admin_panel_settings_outlined),
+        selectedIcon: Icon(Icons.admin_panel_settings_rounded),
+        label: '管理',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.tune_outlined),
+        selectedIcon: Icon(Icons.tune_rounded),
+        label: '设置',
+      ),
+    ];
 
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
         titleSpacing: 12,
         title: InkWell(
@@ -216,48 +260,32 @@ class _KomariShell extends ConsumerWidget {
         ],
       ),
       body: shell,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: p.borderSubtle)),
-        ),
-        child: NavigationBar(
-          selectedIndex: shell.currentIndex,
-          onDestinationSelected: (index) => shell.goBranch(
-            index,
-            initialLocation: index == shell.currentIndex,
+      bottomNavigationBar: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.card.withValues(alpha: 0.78),
+              border: Border(top: BorderSide(color: p.borderSubtle)),
+            ),
+            child: NavigationBar(
+              backgroundColor: Colors.transparent,
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (index) {
+                final branch = visible[index];
+                if (branch != shell.currentIndex) {
+                  HapticFeedback.selectionClick();
+                }
+                shell.goBranch(
+                  branch,
+                  initialLocation: branch == shell.currentIndex,
+                );
+              },
+              destinations: [
+                for (final index in visible) destinations[index],
+              ],
+            ),
           ),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard_rounded),
-              label: '总览',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: cluster.offlineCount > 0,
-                backgroundColor: p.danger,
-                label: Text('${cluster.offlineCount}'),
-                child: const Icon(Icons.dns_outlined),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: cluster.offlineCount > 0,
-                backgroundColor: p.danger,
-                label: Text('${cluster.offlineCount}'),
-                child: const Icon(Icons.dns_rounded),
-              ),
-              label: '节点',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.admin_panel_settings_outlined),
-              selectedIcon: Icon(Icons.admin_panel_settings_rounded),
-              label: '管理',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.tune_outlined),
-              selectedIcon: Icon(Icons.tune_rounded),
-              label: '设置',
-            ),
-          ],
         ),
       ),
     );

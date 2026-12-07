@@ -15,6 +15,7 @@ class AdminHubPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.sao;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final server = ref.watch(activeServerProvider);
     final cluster = ref.watch(clusterProvider);
 
@@ -29,7 +30,7 @@ class AdminHubPage extends ConsumerWidget {
 
     if (!cluster.me.isAdmin) {
       return ListView(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
         children: [
           const SizedBox(height: 24),
           SaoCard(
@@ -143,7 +144,7 @@ class AdminHubPage extends ConsumerWidget {
     ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + bottomInset),
       children: [
         // Identity summary card
         SaoCard(

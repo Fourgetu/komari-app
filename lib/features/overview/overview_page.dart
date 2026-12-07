@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final server = ref.watch(activeServerProvider);
     final cluster = ref.watch(clusterProvider);
     final settings = ref.watch(settingsProvider);
@@ -43,9 +45,9 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     if (server == null) {
       return Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
           child: SaoSectionPanel(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.fromLTRB(3, 22, 3, 22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -116,18 +118,44 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
     }
 
     if (cluster.isInitialLoading && cluster.nodes.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(color: p.brand),
-            const SizedBox(height: 12),
-            Text(
-              '正在连接 ${server.hostLabel}…',
-              style: TextStyle(fontSize: 13, color: p.textSecondary),
-            ),
-          ],
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(12, 16, 12, 28 + bottomInset),
+        children: [
+          Text(
+            '正在连接 ${server.hostLabel}…',
+            style: TextStyle(fontSize: 13, color: p.textMuted),
+          ),
+          const SizedBox(height: 10),
+          const SaoSkeleton(height: 110, radius: 18),
+          const SizedBox(height: 9),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 9,
+            mainAxisSpacing: 9,
+            childAspectRatio: 1.72,
+            children: [
+              for (var i = 0; i < 6; i++)
+                const SaoSkeleton(height: 70, radius: 16),
+            ],
+          ),
+          const SizedBox(height: 9),
+          const SaoSkeleton(height: 200, radius: 18),
+        ],
+      );
+    }
+
+    if (!cluster.isInitialLoading &&
+        !cluster.needsAuth &&
+        cluster.nodes.isEmpty) {
+      return SaoEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: cluster.errorMessage != null ? '无法获取监控数据' : '暂无节点数据',
+        subtitle: cluster.errorMessage ?? '该站点还没有接入任何节点。',
+        actionLabel: '重试',
+        onAction: () => ref.read(clusterProvider.notifier).refreshAll(),
       );
     }
 
@@ -168,16 +196,19 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
 
     return RefreshIndicator(
       color: p.brand,
-      onRefresh: () => ref.read(clusterProvider.notifier).refreshAll(),
+      onRefresh: () async {
+        await ref.read(clusterProvider.notifier).refreshAll();
+        await HapticFeedback.lightImpact();
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 28),
+        padding: EdgeInsets.fromLTRB(12, 8, 12, 28 + bottomInset),
         children: [
           // =================================================================
           // Section 1: 监控总览 outer soft-tinted rounded panel (SAO signature)
           // =================================================================
           SaoSectionPanel(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            padding: const EdgeInsets.fromLTRB(3, 14, 3, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -260,12 +291,19 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
-                            cluster.errorMessage!,
+                            '${cluster.errorMessage!}${cluster.nodes.isNotEmpty && cluster.lastUpdatedAt != null ? ' · 显示的是 ${DateFormat('HH:mm:ss').format(cluster.lastUpdatedAt!.toLocal())} 的数据' : ''}',
                             style: TextStyle(fontSize: 11.5, color: p.danger),
                           ),
                         ),
-                        GestureDetector(
-                          onTap: () => ref.read(clusterProvider.notifier).refreshAll(),
+                        TextButton(
+                          onPressed: () =>
+                              ref.read(clusterProvider.notifier).refreshAll(),
+                          style: TextButton.styleFrom(
+                            foregroundColor: p.danger,
+                            minimumSize: const Size(44, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                          ),
                           child: Text(
                             '重试',
                             style: TextStyle(
@@ -296,32 +334,35 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                       childAspectRatio: kpiCols == 3 ? 1.62 : 1.72,
                       children: [
                         _HudStatCard(
-                          icon: Icons.monetization_on_outlined,
-                          label: '资产总值',
+                          icon: isAdmin
+                              ? Icons.monetization_on_outlined
+                              : Icons.dns_outlined,
+                          label: isAdmin ? '资产总值' : '在线节点',
                           value: isAdmin
                               ? '$sym${totalBillingAsset.toStringAsFixed(0)}'
-                              : '保密',
-                          unit: isAdmin ? settings.displayCurrency : '',
-                          graphic: HudAssetArcGauge(
-                            symbol: sym,
-                            fraction: isAdmin ? 0.78 : 0.72,
-                          ),
-                          onTap: () {
-                            if (!isAdmin) {
-                              showSiteEditorSheet(
-                                context,
-                                existing: server,
-                                initialAuthMode: AuthMode.password,
-                              );
-                            } else {
-                              _showAssetSheet(
+                              : '${cluster.onlineCount}',
+                          unit: isAdmin
+                              ? settings.displayCurrency
+                              : '/ ${cluster.totalCount}',
+                          graphic: isAdmin
+                              ? HudAssetArcGauge(
+                                  symbol: sym,
+                                  fraction: 0.78,
+                                )
+                              : SaoRingGauge(
+                                  percent: cluster.onlineRatio * 100,
+                                  size: 38,
+                                  stroke: 4,
+                                  color: p.brand,
+                                ),
+                          onTap: isAdmin
+                              ? () => _showAssetSheet(
                                 context,
                                 cluster.nodes,
                                 settings.displayCurrency,
                                 fxRates,
-                              );
-                            }
-                          },
+                              )
+                              : () => context.go('/nodes'),
                         ),
                         _HudStatCard(
                           icon: Icons.sensors_rounded,
@@ -364,7 +405,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                           icon: Icons.emoji_events_outlined,
                           label: '稳定评分',
                           value: cluster.stabilityScore.toStringAsFixed(1),
-                          unit: 'PTS',
+                          unit: '分',
                           graphic: HudRankBadge(score: cluster.stabilityScore),
                           onTap: () => _showLeaderboardSheet(context, cluster.bundles),
                         ),
@@ -406,7 +447,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
           // Section 2: 服务器集群 / 服务器矩阵与实时监控 (matching SAO lower shell)
           // =================================================================
           SaoSectionPanel(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            padding: const EdgeInsets.fromLTRB(3, 14, 3, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -464,7 +505,10 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                           code: '全部',
                           count: cluster.totalCount,
                           selected: _selectedHomeRegion == 'ALL',
-                          onTap: () => setState(() => _selectedHomeRegion = 'ALL'),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedHomeRegion = 'ALL');
+                          },
                         ),
                         const SizedBox(width: 7),
                         for (final entry in regionCounts.entries) ...[
@@ -473,10 +517,15 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
                             code: entry.key,
                             count: entry.value,
                             selected: _selectedHomeRegion == entry.key,
-                            onTap: () => setState(
-                              () => _selectedHomeRegion =
-                                  _selectedHomeRegion == entry.key ? 'ALL' : entry.key,
-                            ),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(
+                                () => _selectedHomeRegion =
+                                    _selectedHomeRegion == entry.key
+                                        ? 'ALL'
+                                        : entry.key,
+                              );
+                            },
                           ),
                           const SizedBox(width: 7),
                         ],
@@ -892,31 +941,37 @@ class _HudStatCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.bottomLeft,
-                  child: RichText(
-                    text: TextSpan(
-                      children: [
-                        TextSpan(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      KeyedSubtree(
+                        key: ValueKey(unit),
+                        child: SaoAnimatedNumber(
                           text: value,
+                          maxLines: 1,
                           style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
                             color: p.textPrimary,
                             letterSpacing: -0.5,
-                            fontFeatures: _kTabular,
                             height: 1.05,
                           ),
                         ),
-                        if (unit.isNotEmpty)
-                          TextSpan(
-                            text: ' $unit',
+                      ),
+                      if (unit.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4, bottom: 1),
+                          child: Text(
+                            unit,
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
                               color: p.textMuted,
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -945,7 +1000,9 @@ class _ClusterStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
-    final onlinePct = (cluster.onlineRatio * 100).toStringAsFixed(0);
+    final onlinePct = cluster.totalCount == 0
+        ? '--'
+        : (cluster.onlineRatio * 100).toStringAsFixed(0);
     final bundles = cluster.bundles;
     final cols = isWide ? 20 : 14;
     final rows = isWide ? 5 : 5;
@@ -1022,17 +1079,27 @@ class _ClusterStatusCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      '$onlinePct%',
+                    SaoAnimatedNumber(
+                      text: onlinePct,
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
                         color: p.textPrimary,
                         letterSpacing: -0.6,
                         height: 1.0,
-                        fontFeatures: _kTabular,
                       ),
                     ),
+                    if (cluster.totalCount > 0)
+                      Text(
+                        '%',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                          color: p.textPrimary,
+                          letterSpacing: -0.6,
+                          height: 1.0,
+                        ),
+                      ),
                     const SizedBox(width: 5),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 3),

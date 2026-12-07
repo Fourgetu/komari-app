@@ -1,32 +1,23 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/sao_theme.dart';
 
-/// Outer soft-tinted section container wrapping major dashboard blocks
-/// (signature `监控总览` and `服务器集群` shell in SAO v2.5.2).
+/// Insets major dashboard sections without adding another visual layer.
 class SaoSectionPanel extends StatelessWidget {
   const SaoSectionPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.symmetric(horizontal: 3, vertical: 14),
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.sao;
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: p.sectionShell,
-        borderRadius: BorderRadius.circular(p.sectionRadius),
-        border: Border.all(color: p.sectionBorder, width: p.borderWidth),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Padding(padding: padding, child: child);
 }
 
 /// Signature soft-tinted pill heading badge (`✦ 监控总览`, `▤ 服务器集群`).
@@ -271,26 +262,33 @@ class SaoProgressBar extends StatelessWidget {
     final clamped = percent.clamp(0.0, 100.0);
     final barColor = color ?? colorForPercent(p, clamped);
     final useGradient = color == null && clamped < 70;
+    final widthFactor = clamped <= 0
+        ? 0.0
+        : (clamped / 100.0).clamp(0.02, 1.0);
     return ClipRRect(
       borderRadius: BorderRadius.circular(999),
       child: Container(
         height: height,
         color: p.rackEmpty,
         alignment: Alignment.centerLeft,
-        child: clamped <= 0
-            ? const SizedBox.shrink()
-            : FractionallySizedBox(
-                widthFactor: (clamped / 100.0).clamp(0.02, 1.0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: useGradient ? null : barColor,
-                    gradient: useGradient
-                        ? LinearGradient(colors: [p.brandBright, p.brand])
-                        : null,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: widthFactor, end: widthFactor),
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedWidth, child) => FractionallySizedBox(
+            widthFactor: animatedWidth,
+            child: child,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: useGradient ? null : barColor,
+              gradient: useGradient
+                  ? LinearGradient(colors: [p.brandBright, p.brand])
+                  : null,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -299,6 +297,201 @@ class SaoProgressBar extends StatelessWidget {
     if (pct >= 88) return p.danger;
     if (pct >= 70) return p.warning;
     return p.brand;
+  }
+}
+
+class SaoAnimatedNumber extends StatelessWidget {
+  const SaoAnimatedNumber({
+    super.key,
+    required this.text,
+    required this.style,
+    this.duration = const Duration(milliseconds: 600),
+    this.textAlign,
+    this.maxLines,
+  });
+
+  final String text;
+  final TextStyle style;
+  final Duration duration;
+  final TextAlign? textAlign;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = text.trim();
+    final value = double.tryParse(trimmed);
+    if (value == null) {
+      return Text(
+        text,
+        style: style,
+        textAlign: textAlign,
+        maxLines: maxLines,
+      );
+    }
+
+    final decimalIndex = trimmed.indexOf('.');
+    final decimals = decimalIndex < 0 ? 0 : trimmed.length - decimalIndex - 1;
+    final numericStyle = style.copyWith(
+      fontFeatures: [
+        ...?style.fontFeatures,
+        const FontFeature.tabularFigures(),
+      ],
+    );
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: value, end: value),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedValue, _) => Text(
+        animatedValue.toStringAsFixed(decimals),
+        style: numericStyle,
+        textAlign: textAlign,
+        maxLines: maxLines,
+      ),
+    );
+  }
+}
+
+class SaoRingGauge extends StatelessWidget {
+  const SaoRingGauge({
+    super.key,
+    required this.percent,
+    this.size = 72,
+    this.stroke = 7,
+    this.center,
+    this.color,
+  });
+
+  final double percent;
+  final double size;
+  final double stroke;
+  final Widget? center;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.sao;
+    final clamped = percent.clamp(0.0, 100.0);
+    final fraction = clamped / 100;
+    final ringColor = color ?? SaoProgressBar.colorForPercent(p, clamped);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: fraction, end: fraction),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (context, animatedFraction, _) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _RingGaugePainter(
+            trackColor: p.rackEmpty,
+            color: ringColor,
+            fraction: animatedFraction,
+            stroke: stroke,
+          ),
+          child: center == null ? null : Center(child: center),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingGaugePainter extends CustomPainter {
+  const _RingGaugePainter({
+    required this.trackColor,
+    required this.color,
+    required this.fraction,
+    required this.stroke,
+  });
+
+  final Color trackColor;
+  final Color color;
+  final double fraction;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height / 2),
+      radius: (math.min(size.width, size.height) - stroke) / 2,
+    );
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, 0, math.pi * 2, false, trackPaint);
+
+    if (fraction <= 0) return;
+    final valuePaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * fraction, false, valuePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingGaugePainter oldDelegate) =>
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.color != color ||
+      oldDelegate.fraction != fraction ||
+      oldDelegate.stroke != stroke;
+}
+
+class SaoSkeleton extends StatefulWidget {
+  const SaoSkeleton({
+    super.key,
+    this.width,
+    required this.height,
+    this.radius = 12,
+  });
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  State<SaoSkeleton> createState() => _SaoSkeletonState();
+}
+
+class _SaoSkeletonState extends State<SaoSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.sao;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => Opacity(
+        opacity: 0.45 + _controller.value * 0.55,
+        child: child,
+      ),
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: p.rackEmpty,
+          borderRadius: BorderRadius.circular(widget.radius),
+        ),
+      ),
+    );
   }
 }
 
@@ -334,7 +527,11 @@ class SaoSegmentedPill<T> extends StatelessWidget {
         children: [
           for (final item in items)
             GestureDetector(
-              onTap: () => onChanged(item.value),
+              onTap: () {
+                if (item.value == selected) return;
+                HapticFeedback.selectionClick();
+                onChanged(item.value);
+              },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 padding: EdgeInsets.symmetric(

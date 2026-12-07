@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Built-in native visual skins.
@@ -865,6 +866,9 @@ class SaoTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      splashFactory: defaultTargetPlatform == TargetPlatform.iOS
+          ? NoSplash.splashFactory
+          : null,
       colorScheme: scheme,
       scaffoldBackgroundColor: p.canvas,
       extensions: [p],
@@ -938,7 +942,9 @@ class SaoTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: p.card,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: p.brandSoft,
+        indicatorColor: defaultTargetPlatform == TargetPlatform.iOS
+            ? Colors.transparent
+            : p.brandSoft,
         elevation: 0,
         height: 64,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
