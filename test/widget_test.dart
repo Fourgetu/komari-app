@@ -154,6 +154,8 @@ void main() {
             diskTotal: 8192,
             netIn: 0,
             netOut: 0,
+            netTotalUp: 1000,
+            netTotalDown: 2000,
           ),
         },
         settings: const AppSettings(),
@@ -220,8 +222,8 @@ void main() {
       expect(payload['cluster_ram_int'], 50);
       expect(payload['cluster_swap_int'], 0);
       expect(payload['cluster_disk_int'], 50);
-      expect(payload['cluster_up_total'], '1000 B');
-      expect(payload['cluster_down_total'], '1.95 KB');
+      expect(payload['cluster_up_total'], '1.95 KB');
+      expect(payload['cluster_down_total'], '3.91 KB');
       expect(payload['cluster_count_text'], '1 / 2');
       expect(payload['node_ping_avg_ms'], 121);
       expect(payload['node_ping_avg_loss'], 2.0);

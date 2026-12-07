@@ -167,11 +167,12 @@ class KomariWidgetSync {
       0,
       (acc, b) => acc + (b.status?.netIn ?? 0),
     );
-    final totalUp = online.fold<int>(
+    final nodesWithStatus = bundles.where((b) => b.status != null).toList();
+    final totalUp = nodesWithStatus.fold<int>(
       0,
       (acc, b) => acc + (b.status?.netTotalUp ?? 0),
     );
-    final totalDown = online.fold<int>(
+    final totalDown = nodesWithStatus.fold<int>(
       0,
       (acc, b) => acc + (b.status?.netTotalDown ?? 0),
     );
