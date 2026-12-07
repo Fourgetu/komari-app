@@ -13,6 +13,10 @@ import workmanager_apple
     WorkmanagerPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
     }
+    WorkmanagerPlugin.registerPeriodicTask(
+      withIdentifier: "com.komari.komariApp.monitorCheck",
+      earliestBeginInSeconds: NSNumber(value: 15 * 60)
+    )
     WorkmanagerPlugin.registerLaunchHandlers()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
