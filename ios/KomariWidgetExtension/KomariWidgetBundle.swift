@@ -350,6 +350,7 @@ struct ClusterOverviewEntry: TimelineEntry {
     let title: String
     let onlineCountText: String
     let offlineCount: Int
+    let totalCount: Int
     let onlineInt: Int
     let cpuInt: Int
     let ramInt: Int
@@ -370,6 +371,7 @@ struct ClusterOverviewEntry: TimelineEntry {
             title: store.string(forKey: "cluster_title") ?? "Komari Monitor",
             onlineCountText: store.string(forKey: "cluster_count_text") ?? "-- / --",
             offlineCount: store.integer(forKey: "cluster_offline_count") ?? 0,
+            totalCount: store.integer(forKey: "cluster_total_count") ?? 0,
             onlineInt: store.integer(forKey: "cluster_online_int") ?? 0,
             cpuInt: store.integer(forKey: "cluster_cpu_int") ?? 0,
             ramInt: store.integer(forKey: "cluster_ram_int") ?? 0,
@@ -393,6 +395,7 @@ struct ClusterOverviewEntry: TimelineEntry {
         title: "Komari Monitor",
         onlineCountText: "24 / 24",
         offlineCount: 0,
+        totalCount: 24,
         onlineInt: 100,
         cpuInt: 14,
         ramInt: 50,
@@ -436,9 +439,11 @@ struct ClusterOverviewWidgetView: View {
 
     var body: some View {
         let p = SaoWidgetPalette.resolve(colorScheme)
-        let statusColor = entry.offlineCount > 0
-            ? SaoWidgetPalette.orange
-            : SaoWidgetPalette.green
+        let statusColor = entry.totalCount == 0
+            ? p.textSecondary
+            : entry.offlineCount > 0
+                ? SaoWidgetPalette.orange
+                : SaoWidgetPalette.green
 
         GeometryReader { geometry in
             let reservedHeight: CGFloat = entry.expiry == "状态健康" ? 105 : 115
@@ -468,17 +473,23 @@ struct ClusterOverviewWidgetView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                             SaoStatusIcon(
-                                symbol: entry.offlineCount > 0
-                                    ? "exclamationmark.icloud.fill"
-                                    : "checkmark.icloud.fill",
-                                fallbackSymbol: entry.offlineCount > 0
-                                    ? "exclamationmark.circle.fill"
-                                    : "checkmark.circle.fill",
+                                symbol: entry.totalCount == 0
+                                    ? "icloud.slash.fill"
+                                    : entry.offlineCount > 0
+                                        ? "exclamationmark.icloud.fill"
+                                        : "checkmark.icloud.fill",
+                                fallbackSymbol: entry.totalCount == 0
+                                    ? "questionmark.circle.fill"
+                                    : entry.offlineCount > 0
+                                        ? "exclamationmark.circle.fill"
+                                        : "checkmark.circle.fill",
                                 color: statusColor,
                                 size: 12,
-                                accessibilityLabel: entry.offlineCount > 0
-                                    ? "集群有离线节点"
-                                    : "集群全部在线"
+                                accessibilityLabel: entry.totalCount == 0
+                                    ? "暂无数据"
+                                    : entry.offlineCount > 0
+                                        ? "集群有离线节点"
+                                        : "集群全部在线"
                             )
                             Text(entry.time)
                                 .font(.system(size: 9, weight: .medium).monospacedDigit())
