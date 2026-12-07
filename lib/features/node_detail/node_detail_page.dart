@@ -567,13 +567,17 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
               metric(
                 '内存',
                 ramPercent,
-                '${KomariFormatters.formatBytes(status?.ram, decimals: 1)} / ${KomariFormatters.formatBytes(ramTotal, decimals: 1)}',
+                bundle.isOnline
+                    ? '${KomariFormatters.formatBytes(status?.ram, decimals: 1)} / ${KomariFormatters.formatBytes(ramTotal, decimals: 1)}'
+                    : '离线',
               ),
               const SizedBox(width: 6),
               metric(
                 '磁盘',
                 diskPercent,
-                '${KomariFormatters.formatBytes(status?.disk, decimals: 1)} / ${KomariFormatters.formatBytes(diskTotal, decimals: 1)}',
+                bundle.isOnline
+                    ? '${KomariFormatters.formatBytes(status?.disk, decimals: 1)} / ${KomariFormatters.formatBytes(diskTotal, decimals: 1)}'
+                    : '离线',
               ),
             ],
           ),
