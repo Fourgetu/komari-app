@@ -17,6 +17,7 @@ import '../data/models/server_profile.dart';
 import 'widget_sync.dart';
 
 const kPeriodicAlertTaskUnique = 'com.komari.komariApp.monitorCheck';
+const _kLegacyAndroidAlertTaskUnique = 'komari_periodic_monitor_check';
 const kPeriodicAlertTaskName = 'komariMonitorCheck';
 const _kAlertStatePrefsKey = 'komari_alert_dedup_v1';
 const _kChannelId = 'komari_alerts';
@@ -98,6 +99,9 @@ class KomariAlerts {
 
   static Future<void> applySchedule(AppSettings settings) async {
     if (!isSupported) return;
+    if (Platform.isAndroid) {
+      await Workmanager().cancelByUniqueName(_kLegacyAndroidAlertTaskUnique);
+    }
     if (!settings.backgroundAlertsEnabled) {
       await Workmanager().cancelByUniqueName(kPeriodicAlertTaskUnique);
       return;
