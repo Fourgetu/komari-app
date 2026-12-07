@@ -226,7 +226,7 @@ class KomariWidgetSync {
       'cluster_cpu_int': avgCpu.round().clamp(0, 100).toInt(),
       'cluster_online_int': totalCount == 0
           ? 0
-          : (onlineCount / totalCount * 100).round().clamp(0, 100).toInt(),
+          : (onlineCount * 100 ~/ totalCount).clamp(0, 100).toInt(),
       'cluster_ram_int': avgRam.round().clamp(0, 100).toInt(),
       'cluster_swap_int': avgSwap.round().clamp(0, 100).toInt(),
       'cluster_disk_int': avgDisk.round().clamp(0, 100).toInt(),
