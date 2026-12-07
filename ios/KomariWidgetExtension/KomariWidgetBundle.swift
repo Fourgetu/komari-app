@@ -300,7 +300,7 @@ struct NodeStatusProvider: IntentTimelineProvider {
 
         return NodeStatusEntry(
             date: date,
-            uuid: uuid,
+            uuid: "",
             name: configuration.node?.displayString ?? "未找到",
             status: "未找到",
             online: false,
