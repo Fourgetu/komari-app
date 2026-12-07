@@ -12,7 +12,7 @@
   - `app-x86_64-release.apk`（模拟器 / x86 平板）
   - `app-release.apk`（全架构通用包）
 - **iOS（最低支持 iOS 15.0）**：
-  - **`komari-ios-unsigned.ipa`**（未签名安装包，可通过 TrollStore、AltStore、SideStore、Sideloadly 或 Xcode 自签安装）
+  - **`komari-ios-unsigned.ipa`**（未签名安装包，已用 ldid 写入 App Group 权限，TrollStore 安装后桌面小组件可直接读取 App 数据；也可通过 AltStore、SideStore、Sideloadly 或 Xcode 自签安装，自签时需确保证书支持 App Group `group.com.komari.komariApp`）
 
 > 首次打开后点击「**添加 Komari 站点**」输入你的自建服务端地址即可使用；支持访客免登、管理员账密（含 2FA TOTP）以及 `Bearer API Key` 三种方式。
 
