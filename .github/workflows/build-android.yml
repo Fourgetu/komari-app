@@ -2,10 +2,9 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [android]
   pull_request:
-    branches: [main]
+    branches: [android]
   workflow_dispatch:
 
 permissions:

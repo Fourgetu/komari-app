@@ -2,10 +2,9 @@ name: Build iOS IPA
 
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [ios]
   pull_request:
-    branches: [main]
+    branches: [ios]
   workflow_dispatch:
 
 permissions:
