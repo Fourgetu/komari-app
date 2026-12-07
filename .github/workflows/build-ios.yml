@@ -38,6 +38,29 @@ jobs:
       - name: Build iOS release (no codesign)
         run: flutter build ios --release --no-codesign
 
+      - name: Embed entitlements with ldid (keeps App Group for TrollStore installs)
+        run: |
+          brew install ldid
+          APP=build/ios/iphoneos/Runner.app
+          ldid -Sios/KomariWidgetExtension/KomariWidgetExtension.entitlements \
+            "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension"
+          # Same fallback keys TrollStore applies to entitlement-less apps, so existing
+          # Keychain items (API keys / session tokens) stay readable after upgrading.
+          ENT="$RUNNER_TEMP/runner-trollstore.entitlements"
+          cp ios/Runner/Runner.entitlements "$ENT"
+          /usr/libexec/PlistBuddy \
+            -c "Add :application-identifier string TROLLTROLL.*" \
+            -c "Add :com.apple.developer.team-identifier string TROLLTROLL" \
+            -c "Add :get-task-allow bool true" \
+            -c "Add :keychain-access-groups array" \
+            -c "Add :keychain-access-groups:0 string TROLLTROLL.*" \
+            -c "Add :keychain-access-groups:1 string com.apple.token" \
+            "$ENT"
+          ldid -S"$ENT" "$APP/Runner"
+          ldid -e "$APP/Runner" | grep -q group.com.komari.komariApp
+          ldid -e "$APP/Runner" | grep -q TROLLTROLL
+          ldid -e "$APP/PlugIns/KomariWidgetExtension.appex/KomariWidgetExtension" | grep -q group.com.komari.komariApp
+
       - name: Package unsigned IPA
         run: |
           mkdir -p build/ios/ipa/Payload
