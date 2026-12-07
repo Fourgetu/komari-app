@@ -174,6 +174,19 @@ class KomariWidgetSync {
         payload['node_${entry.key}'] = entry.value;
       }
       payload['node_updated'] = updatedStr;
+    } else {
+      payload.addAll({
+        'node_uuid': '',
+        'node_name': '未绑定节点',
+        'node_status': '待机',
+        'node_online': false,
+        'node_cpu_text': '--',
+        'node_cpu_int': 0,
+        'node_ram_text': '--',
+        'node_ram_int': 0,
+        'node_speed': '暂无节点数据',
+        'node_updated': updatedStr,
+      });
     }
 
     return payload;

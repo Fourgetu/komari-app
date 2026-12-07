@@ -148,6 +148,24 @@ void main() {
         isNotNull,
       );
     });
+
+    test('clears the selected node when the site has no nodes', () {
+      final payload = KomariWidgetSync.buildPayload(
+        server: ServerProfile(
+          id: 'site-1',
+          name: 'Test site',
+          baseUrl: 'https://example.test',
+          createdAt: DateTime.utc(2026),
+        ),
+        siteTitle: 'Komari test',
+        nodes: const [],
+        statuses: const {},
+        settings: const AppSettings(),
+      );
+
+      expect(payload['nodes_json'], '[]');
+      expect(payload['node_uuid'], '');
+    });
   });
 
   group('KomariFormatters', () {
