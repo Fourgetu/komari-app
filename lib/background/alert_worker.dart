@@ -16,7 +16,7 @@ import '../data/models/komari_models.dart';
 import '../data/models/server_profile.dart';
 import 'widget_sync.dart';
 
-const kPeriodicAlertTaskUnique = 'komari_periodic_monitor_check';
+const kPeriodicAlertTaskUnique = 'com.komari.komariApp.monitorCheck';
 const kPeriodicAlertTaskName = 'komariMonitorCheck';
 const _kAlertStatePrefsKey = 'komari_alert_dedup_v1';
 const _kChannelId = 'komari_alerts';
@@ -24,7 +24,7 @@ const _kChannelId = 'komari_alerts';
 final FlutterLocalNotificationsPlugin _notifications =
     FlutterLocalNotificationsPlugin();
 
-/// Top-level background entry point executed by Android WorkManager.
+/// Top-level background entry point executed by Android WorkManager and iOS BGTaskScheduler.
 @pragma('vm:entry-point')
 void komariWorkmanagerDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
@@ -46,12 +46,21 @@ class KomariAlerts {
 
   static bool _initialized = false;
 
-  static bool get isSupported => !kIsWeb && Platform.isAndroid;
+  static bool get isSupported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   static Future<void> initNotifications() async {
     if (_initialized || !isSupported) return;
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const settings = InitializationSettings(android: androidInit);
+    const darwinInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+    const settings = InitializationSettings(
+      android: androidInit,
+      iOS: darwinInit,
+    );
     await _notifications.initialize(settings: settings);
     _initialized = true;
   }
@@ -64,12 +73,27 @@ class KomariAlerts {
   static Future<bool> requestPermission() async {
     if (!isSupported) return false;
     await initNotifications();
-    final androidImpl = _notifications
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    final granted = await androidImpl?.requestNotificationsPermission();
-    return granted ?? true;
+    if (Platform.isAndroid) {
+      final androidImpl = _notifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      final granted = await androidImpl?.requestNotificationsPermission();
+      return granted ?? true;
+    }
+    if (Platform.isIOS) {
+      final iosImpl = _notifications
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      final granted = await iosImpl?.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      return granted ?? false;
+    }
+    return false;
   }
 
   static Future<void> applySchedule(AppSettings settings) async {
@@ -219,6 +243,11 @@ class KomariAlerts {
             importance: Importance.high,
             priority: Priority.high,
             styleInformation: BigTextStyleInformation(''),
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
           ),
         ),
       );

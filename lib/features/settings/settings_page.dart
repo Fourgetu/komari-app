@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -259,7 +262,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
 
         const SizedBox(height: 18),
-        _SectionLabel('Android 桌面小组件'),
+        _SectionLabel(!kIsWeb && Platform.isIOS ? 'iOS 桌面小组件' : 'Android 桌面小组件'),
         SaoCard(
           padding: EdgeInsets.zero,
           radius: 16,
@@ -285,7 +288,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 leading: Icon(Icons.sync_rounded, color: p.textSecondary),
                 title: const Text('立即同步小组件数据'),
                 subtitle: Text(
-                  '长按手机桌面 → 添加小组件 → 搜索 Komari（提供 4×2 集群总览与 2×2 单节点两种）',
+                  !kIsWeb && Platform.isIOS
+                      ? '长按主屏幕空白处 → 点左上角「+」→ 搜索 Komari（提供集群总览与单节点两种）'
+                      : '长按手机桌面 → 添加小组件 → 搜索 Komari（提供 4×2 集群总览与 2×2 单节点两种）',
                   style: TextStyle(fontSize: 11.5, color: p.textMuted),
                 ),
                 onTap: () async {
@@ -307,7 +312,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
 
         const SizedBox(height: 18),
-        _SectionLabel('后台巡检告警（WorkManager）'),
+        _SectionLabel(
+          !kIsWeb && Platform.isIOS ? '后台巡检告警（后台刷新）' : '后台巡检告警（WorkManager）',
+        ),
         SaoCard(
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
           radius: 16,
@@ -403,7 +410,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      '提示：Android 限制 WorkManager 最短周期为 15 分钟且受厂商省电策略影响。如需秒级离线推送，建议同时配置 Komari 服务端通知渠道（Telegram / ntfy / Gotify）。',
+                      !kIsWeb && Platform.isIOS
+                          ? '提示：iOS 后台刷新（BGAppRefreshTask）由系统根据电量与使用频率统一调度，低电量模式下可能延迟。如需秒级离线推送，建议同时配置 Komari 服务端通知渠道（Telegram / ntfy / Gotify）。'
+                          : '提示：Android 限制 WorkManager 最短周期为 15 分钟且受厂商省电策略影响。如需秒级离线推送，建议同时配置 Komari 服务端通知渠道（Telegram / ntfy / Gotify）。',
                       style: TextStyle(fontSize: 11, color: p.textMuted, height: 1.35),
                     ),
                   ),
