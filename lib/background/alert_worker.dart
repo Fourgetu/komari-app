@@ -112,7 +112,9 @@ class KomariAlerts {
       kPeriodicAlertTaskName,
       frequency: Duration(minutes: mins),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
-      initialDelay: const Duration(minutes: 1),
+      initialDelay: Platform.isIOS
+          ? Duration(minutes: mins)
+          : const Duration(minutes: 1),
     );
   }
 
