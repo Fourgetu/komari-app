@@ -11,6 +11,7 @@
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		2D8F2ED37B368D982C68DF90 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A716202075D99A5BFF68D18 /* Foundation.framework */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
+		39897CEA9744024EAAF82495 /* KomariWidget.intentdefinition in Sources */ = {isa = PBXBuildFile; fileRef = E710C3D3639443B415934D68 /* KomariWidget.intentdefinition */; settings = {ATTRIBUTES = (no_codegen, ); }; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		4605B5784E7525CC843D30F5 /* KomariWidgetIntents.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9AF4C5805D02971F73FE632C /* KomariWidgetIntents.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		48DCB7758FC738F506B2AFB6 /* Intents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 815CF0847837B0832C04D5B8 /* Intents.framework */; };
@@ -478,6 +479,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				39897CEA9744024EAAF82495 /* KomariWidget.intentdefinition in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

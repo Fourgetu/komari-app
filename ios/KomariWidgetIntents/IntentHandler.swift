@@ -9,7 +9,9 @@ final class IntentHandler: INExtension, SelectNodeIntentHandling {
         for intent: SelectNodeIntent,
         with completion: @escaping (INObjectCollection<NodeOption>?, Error?) -> Void
     ) {
-        let options = KomariWidgetStore().nodes().compactMap { node -> NodeOption? in
+        let store = KomariWidgetStore()
+        store.writeProbe(source: "intents")
+        let options = store.nodes().compactMap { node -> NodeOption? in
             guard let uuid = node["uuid"] as? String,
                   let name = node["name"] as? String else {
                 return nil

@@ -38,6 +38,49 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     });
   }
 
+  String _probeDetails(Object? value) {
+    if (value is! Map) return '尚未运行';
+    final probe = Map<String, Object?>.from(value);
+    final timestamp = probe['at'] as String?;
+    final date = timestamp == null
+        ? null
+        : DateTime.tryParse(timestamp)?.toLocal();
+    final time = date == null
+        ? '--:--:--'
+        : DateFormat('HH:mm:ss').format(date);
+    final status = probe['read_status'] as String? ?? '未知';
+    final nodeCount = probe['nodes_count']?.toString() ?? '未知';
+    final containerPath = probe['container_path'] as String?;
+    final containerName = containerPath?.split('/').last ?? '';
+    final containerId = containerName.isEmpty
+        ? '不可用'
+        : containerName.length > 8
+        ? containerName.substring(0, 8)
+        : containerName;
+    return '$time · $status · 节点 $nodeCount · 容器 $containerId';
+  }
+
+  String _probeLine(String label, Object? value) {
+    return '$label：${_probeDetails(value)}';
+  }
+
+  String _nodeProbeLine(Object? timeline, Object? snapshot) {
+    final timelineUUID = timeline is Map
+        ? timeline['configured_uuid'] as String?
+        : null;
+    final snapshotUUID = snapshot is Map
+        ? snapshot['configured_uuid'] as String?
+        : null;
+    final configuredUUID =
+        timelineUUID?.isNotEmpty == true ? timelineUUID : snapshotUUID;
+    final configuredNode = configuredUUID == null || configuredUUID.isEmpty
+        ? '未配置'
+        : configuredUUID.length > 8
+        ? configuredUUID.substring(0, 8)
+        : configuredUUID;
+    return '单节点小组件：timeline ${_probeDetails(timeline)} · snapshot ${_probeDetails(snapshot)} · 配置 $configuredNode';
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.sao;
@@ -348,6 +391,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       '共享文件：${modifiedAt == null ? '未写入' : '已写入 ${DateFormat('HH:mm:ss').format(modifiedAt)}'}',
                       '共享偏好：${diagnostics['defaultsRoundtrip'] == true ? '正常' : '失败'}',
                       '当前节点：${nodeName?.isNotEmpty == true ? nodeName : '无'}',
+                      _probeLine('集群小组件', diagnostics['widget_cluster_probe']),
+                      _nodeProbeLine(
+                        diagnostics['widget_node_probe'],
+                        diagnostics['widget_node_snapshot_probe'],
+                      ),
+                      _probeLine('节点选择器', diagnostics['intents_probe']),
                       if (error != null && error.isNotEmpty) '错误：$error',
                     ];
                     await showDialog<void>(
