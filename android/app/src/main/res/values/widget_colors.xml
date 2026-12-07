@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sao_widget_bg">#FFFFFF</color>
+    <color name="sao_widget_nested">#F3F5F7</color>
+    <color name="sao_widget_border">#DFE4EB</color>
+    <color name="sao_text_primary">#111827</color>
+    <color name="sao_text_secondary">#4B5563</color>
+    <color name="sao_text_muted">#7B8494</color>
+    <color name="sao_brand">#3E9B1B</color>
+    <color name="sao_brand_soft">#E9F8DA</color>
+    <color name="sao_info">#0EA5E9</color>
+    <color name="sao_danger">#EF4444</color>
+    <color name="sao_track">#E5EBDF</color>
+</resources>

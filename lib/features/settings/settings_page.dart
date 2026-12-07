@@ -1,0 +1,632 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../app/providers.dart';
+import '../../app/theme/sao_theme.dart';
+import '../../background/alert_worker.dart';
+import '../../background/widget_sync.dart';
+import '../../data/models/komari_models.dart';
+import '../../shared/widgets/sao_widgets.dart';
+import '../../shared/widgets/skin_picker_sheet.dart';
+import '../sites/site_editor_sheet.dart';
+import '../sites/site_switcher_sheet.dart';
+
+class SettingsPage extends ConsumerStatefulWidget {
+  const SettingsPage({super.key});
+
+  @override
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  String _appVersion = '1.0.0';
+  bool _checkingAlert = false;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) {
+        setState(() => _appVersion = '${info.version}+${info.buildNumber}');
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.sao;
+    final settings = ref.watch(settingsProvider);
+    final servers = ref.watch(serversProvider);
+    final active = servers.activeServer;
+    final cluster = ref.watch(clusterProvider);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      children: [
+        _SectionLabel('站点管理'),
+        SaoCard(
+          padding: EdgeInsets.zero,
+          radius: 16,
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(Icons.dns_outlined, color: p.brand),
+                title: Text(active?.displayTitle ?? '未选择站点'),
+                subtitle: Text(
+                  active != null
+                      ? '${active.hostLabel} · 共 ${servers.servers.length} 个站点'
+                      : '点击添加 Komari 服务器',
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => showSiteSwitcherSheet(context),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.add_circle_outline_rounded, color: p.textSecondary),
+                title: const Text('添加新站点'),
+                onTap: () => showSiteEditorSheet(context),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 18),
+        _SectionLabel('内置原生皮肤（6 套 · 浅/深色）'),
+        SaoCard(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    '当前生效皮肤',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  SaoBadge(
+                    label: ref.watch(resolvedSkinProvider).displayName,
+                    color: p.brand,
+                    fontSize: 10.5,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('自动匹配服务端主题', style: TextStyle(fontSize: 13.5)),
+                subtitle: Text(
+                  cluster.publicInfo?.theme.isNotEmpty == true
+                      ? '检测到服务端 theme: ${cluster.publicInfo!.theme}'
+                      : '根据 /api/public 的 theme 字段自动切换皮肤',
+                  style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                ),
+                value: settings.autoMatchServerTheme,
+                onChanged: (v) => ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(autoMatchServerTheme: v)),
+              ),
+              const SizedBox(height: 8),
+              SkinPreviewGrid(
+                brightness: Theme.of(context).brightness,
+                selectedSkin: ref.watch(resolvedSkinProvider),
+                onSelect: (skin) => ref.read(settingsProvider.notifier).update(
+                      (s) => s.copyWith(
+                        skin: skin,
+                        autoMatchServerTheme: false,
+                      ),
+                    ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 18),
+        _SectionLabel('外观与显示'),
+        SaoCard(
+          padding: const EdgeInsets.all(14),
+          radius: 16,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '主题外观（SAO 清爽卡片风）',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SaoSegmentedPill<ThemeMode>(
+                selected: settings.themeMode,
+                items: const [
+                  (value: ThemeMode.system, label: '跟随系统'),
+                  (value: ThemeMode.light, label: '浅色'),
+                  (value: ThemeMode.dark, label: '深色'),
+                ],
+                onChanged: (mode) => ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(themeMode: mode)),
+              ),
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('节点列表紧凑视图', style: TextStyle(fontSize: 14)),
+                subtitle: Text(
+                  '适合同时浏览 20+ 台服务器',
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+                value: settings.compactCards,
+                onChanged: (v) => ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(compactCards: v)),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('实时刷新间隔', style: TextStyle(fontSize: 14)),
+                subtitle: Text(
+                  '切至后台自动暂停以节省电量与流量',
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+                trailing: DropdownButton<int>(
+                  value: const [1, 2, 3, 5, 10, 15, 30]
+                          .contains(settings.refreshSeconds)
+                      ? settings.refreshSeconds
+                      : 3,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final sec in const [1, 2, 3, 5, 10, 15, 30])
+                      DropdownMenuItem(value: sec, child: Text('${sec}s')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      ref
+                          .read(settingsProvider.notifier)
+                          .update((s) => s.copyWith(refreshSeconds: v));
+                    }
+                  },
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('资产折算币种', style: TextStyle(fontSize: 14)),
+                subtitle: Text(
+                  '登录后按实时汇率汇总服务器账单',
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+                trailing: DropdownButton<String>(
+                  value: const ['CNY', 'USD', 'HKD', 'EUR', 'GBP', 'JPY', 'SGD']
+                          .contains(settings.displayCurrency)
+                      ? settings.displayCurrency
+                      : 'CNY',
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final c in const ['CNY', 'USD', 'HKD', 'EUR', 'GBP', 'JPY', 'SGD'])
+                      DropdownMenuItem(value: c, child: Text(c)),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      ref
+                          .read(settingsProvider.notifier)
+                          .update((s) => s.copyWith(displayCurrency: v));
+                    }
+                  },
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('临近到期提醒阈值', style: TextStyle(fontSize: 14)),
+                trailing: DropdownButton<int>(
+                  value: const [3, 7, 14, 30, 60]
+                          .contains(settings.expiryWarningDays)
+                      ? settings.expiryWarningDays
+                      : 14,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final d in const [3, 7, 14, 30, 60])
+                      DropdownMenuItem(value: d, child: Text('≤ $d 天')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      ref
+                          .read(settingsProvider.notifier)
+                          .update((s) => s.copyWith(expiryWarningDays: v));
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 18),
+        _SectionLabel('Android 桌面小组件'),
+        SaoCard(
+          padding: EdgeInsets.zero,
+          radius: 16,
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(Icons.widgets_outlined, color: p.brand),
+                title: const Text('单节点小组件目标'),
+                subtitle: Text(
+                  settings.pinnedWidgetNodeName ??
+                      (cluster.nodes.isNotEmpty
+                          ? '默认：${cluster.nodes.first.name}'
+                          : '尚未绑定节点'),
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: cluster.nodes.isEmpty
+                    ? null
+                    : () => _pickWidgetNode(context, cluster.nodes),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.sync_rounded, color: p.textSecondary),
+                title: const Text('立即同步小组件数据'),
+                subtitle: Text(
+                  '长按手机桌面 → 添加小组件 → 搜索 Komari（提供 4×2 集群总览与 2×2 单节点两种）',
+                  style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                ),
+                onTap: () async {
+                  if (active == null) return;
+                  await KomariWidgetSync.syncClusterAndNode(
+                    server: active,
+                    cluster: cluster,
+                    settings: settings,
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('已推送最新数据到桌面小组件')),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 18),
+        _SectionLabel('后台巡检告警（WorkManager）'),
+        SaoCard(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+          radius: 16,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('启用后台定时巡检', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  '同步刷新小组件并推送本地告警通知',
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+                value: settings.backgroundAlertsEnabled,
+                onChanged: (enabled) async {
+                  if (enabled) {
+                    await KomariAlerts.requestPermission();
+                  }
+                  await ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(backgroundAlertsEnabled: enabled));
+                  await KomariAlerts.applySchedule(ref.read(settingsProvider));
+                },
+              ),
+              if (settings.backgroundAlertsEnabled) ...[
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('巡检周期', style: TextStyle(fontSize: 13.5)),
+                  trailing: DropdownButton<int>(
+                    value: const [15, 30, 60, 120]
+                            .contains(settings.alertIntervalMinutes)
+                        ? settings.alertIntervalMinutes
+                        : 15,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 15, child: Text('15 分钟（最短）')),
+                      DropdownMenuItem(value: 30, child: Text('30 分钟')),
+                      DropdownMenuItem(value: 60, child: Text('1 小时')),
+                      DropdownMenuItem(value: 120, child: Text('2 小时')),
+                    ],
+                    onChanged: (v) async {
+                      if (v == null) return;
+                      await ref
+                          .read(settingsProvider.notifier)
+                          .update((s) => s.copyWith(alertIntervalMinutes: v));
+                      await KomariAlerts.applySchedule(ref.read(settingsProvider));
+                    },
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('节点离线 / 恢复上线通知'),
+                  value: settings.alertOnOffline,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(alertOnOffline: v)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('服务器临近到期提醒'),
+                  value: settings.alertOnExpiry,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(alertOnExpiry: v)),
+                ),
+                _ThresholdRow(
+                  label: 'CPU 告警阈值',
+                  value: settings.alertCpuThreshold,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(alertCpuThreshold: v)),
+                ),
+                _ThresholdRow(
+                  label: '内存告警阈值',
+                  value: settings.alertRamThreshold,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(alertRamThreshold: v)),
+                ),
+                _ThresholdRow(
+                  label: '流量告警阈值',
+                  value: settings.alertTrafficThreshold,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .update((s) => s.copyWith(alertTrafficThreshold: v)),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '提示：Android 限制 WorkManager 最短周期为 15 分钟且受厂商省电策略影响。如需秒级离线推送，建议同时配置 Komari 服务端通知渠道（Telegram / ntfy / Gotify）。',
+                      style: TextStyle(fontSize: 11, color: p.textMuted, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _checkingAlert
+                    ? null
+                    : () async {
+                        setState(() => _checkingAlert = true);
+                        try {
+                          await KomariAlerts.requestPermission();
+                          final found = await KomariAlerts.runCheckOnce(notify: true);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  found.isEmpty
+                                      ? '巡检完成：所有节点状态正常，已同步小组件'
+                                      : '巡检完成：发现 ${found.length} 条提醒（已发送通知）',
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('巡检失败：$e')),
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _checkingAlert = false);
+                        }
+                      },
+                icon: _checkingAlert
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.notifications_none_rounded, size: 17),
+                label: const Text('立即执行一次巡检'),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 18),
+        _SectionLabel('缓存与关于'),
+        SaoCard(
+          padding: EdgeInsets.zero,
+          radius: 16,
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(Icons.currency_exchange_rounded, color: p.textSecondary),
+                title: const Text('刷新外汇汇率'),
+                subtitle: Text('来源 api.frankfurter.dev（24h 缓存）', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+                onTap: () async {
+                  await ref.read(fxRatesProvider.notifier).refresh();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('汇率已更新')),
+                    );
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.cleaning_services_outlined, color: p.textSecondary),
+                title: const Text('清除本地快照缓存'),
+                subtitle: Text('不影响已保存的站点与加密凭证', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+                onTap: () async {
+                  await ref.read(snapshotCacheProvider).clearAllSnapshots();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('本地快照缓存已清除')),
+                    );
+                  }
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.info_outline_rounded, color: p.textSecondary),
+                title: const Text('Komari Monitor Flutter'),
+                subtitle: Text(
+                  'APP v$_appVersion${cluster.serverVersion?.version.isNotEmpty == true ? ' · 服务端 v${cluster.serverVersion!.version}' : ''} · 服务端主题变更不影响 APP 接口',
+                  style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                ),
+                trailing: const Icon(Icons.open_in_new_rounded, size: 17),
+                onTap: () => launchUrl(
+                  Uri.parse('https://github.com/komari-monitor/komari'),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _pickWidgetNode(BuildContext context, List<NodeInfo> nodes) {
+    final p = context.sao;
+    final active = ref.read(activeServerProvider);
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '选择单节点桌面小组件目标',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: nodes.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final n = nodes[i];
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Text(n.flagEmoji, style: const TextStyle(fontSize: 20)),
+                    title: Text(n.name),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await ref.read(settingsProvider.notifier).update(
+                            (s) => s.copyWith(
+                              pinnedWidgetServerId: active?.id,
+                              pinnedWidgetNodeUuid: n.uuid,
+                              pinnedWidgetNodeName: n.name,
+                            ),
+                          );
+                      if (active != null) {
+                        await KomariWidgetSync.syncClusterAndNode(
+                          server: active,
+                          cluster: ref.read(clusterProvider),
+                          settings: ref.read(settingsProvider),
+                        );
+                      }
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: context.sao.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _ThresholdRow extends StatelessWidget {
+  const _ThresholdRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.sao;
+    return Row(
+      children: [
+        SizedBox(
+          width: 96,
+          child: Text(label, style: TextStyle(fontSize: 12.5, color: p.textSecondary)),
+        ),
+        Expanded(
+          child: Slider(
+            value: value.toDouble().clamp(50, 100),
+            min: 50,
+            max: 100,
+            divisions: 10,
+            activeColor: p.brand,
+            label: '$value%',
+            onChanged: (v) => onChanged(v.round()),
+          ),
+        ),
+        SizedBox(
+          width: 38,
+          child: Text(
+            '$value%',
+            textAlign: TextAlign.right,
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.textPrimary),
+          ),
+        ),
+      ],
+    );
+  }
+}

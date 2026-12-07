@@ -1,0 +1,428 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:komari_app/app/theme/sao_theme.dart';
+import 'package:komari_app/core/network/komari_client.dart';
+import 'package:komari_app/core/network/rpc_models.dart';
+import 'package:komari_app/core/storage/secure_vault.dart';
+import 'package:komari_app/core/utils/currency_service.dart';
+import 'package:komari_app/core/utils/formatters.dart';
+import 'package:komari_app/core/utils/ping_processor.dart';
+import 'package:komari_app/data/models/app_settings.dart';
+import 'package:komari_app/data/models/komari_models.dart';
+import 'package:komari_app/data/models/server_profile.dart';
+import 'package:komari_app/shared/widgets/sao_hud_graphics.dart';
+
+class _MockAdapter implements HttpClientAdapter {
+  _MockAdapter(this.handler);
+
+  final ResponseBody Function(RequestOptions options) handler;
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    return handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+ResponseBody _jsonResponse(
+  dynamic body, {
+  int status = 200,
+  Map<String, List<String>>? headers,
+}) {
+  return ResponseBody.fromString(
+    jsonEncode(body),
+    status,
+    headers: {
+      Headers.contentTypeHeader: ['application/json'],
+      ...?headers,
+    },
+  );
+}
+
+void main() {
+  group('KomariFormatters', () {
+    test('formats bytes and speeds cleanly', () {
+      expect(KomariFormatters.formatBytes(653), '653 B');
+      expect(KomariFormatters.formatBytes(1024), '1.00 KB');
+      expect(KomariFormatters.formatBytes(40 * 1024 * 1024 * 1024 * 1024), '40.00 TB');
+      expect(KomariFormatters.formatSpeed(0), '0 B/s');
+      expect(KomariFormatters.formatSpeed(1536), '1.50 KB/s');
+    });
+
+    test('computes used traffic across all 5 Komari limit types', () {
+      expect(KomariFormatters.computeUsedTraffic(100, 300, 'max'), 300);
+      expect(KomariFormatters.computeUsedTraffic(100, 300, 'min'), 100);
+      expect(KomariFormatters.computeUsedTraffic(100, 300, 'sum'), 400);
+      expect(KomariFormatters.computeUsedTraffic(100, 300, 'up'), 100);
+      expect(KomariFormatters.computeUsedTraffic(100, 300, 'down'), 300);
+    });
+
+    test('normalizes both flag emojis and ISO region codes', () {
+      expect(KomariFormatters.normalizeRegionCode('🇺🇸'), 'US');
+      expect(KomariFormatters.normalizeRegionCode('🇭🇰'), 'HK');
+      expect(KomariFormatters.normalizeRegionCode('jp'), 'JP');
+      expect(KomariFormatters.regionFlagEmoji('US'), '🇺🇸');
+      expect(KomariFormatters.regionFlagEmoji('🇭🇰'), '🇭🇰');
+    });
+
+    test('calculates expiry days and ignores Go zero timestamp', () {
+      expect(KomariFormatters.parseDate('0001-01-01T00:00:00Z'), isNull);
+      final now = DateTime.utc(2026, 12, 7, 12, 0, 0);
+      expect(
+        KomariFormatters.daysUntilExpiry(DateTime.utc(2026, 12, 12, 12), now: now),
+        5,
+      );
+      expect(
+        KomariFormatters.daysUntilExpiry(DateTime.utc(2026, 12, 5, 12), now: now),
+        -2,
+      );
+    });
+
+    test('converts currencies with fallback rates', () {
+      final rates = {'USD': 1.0, 'CNY': 7.2, 'EUR': 0.9};
+      final cny = CurrencyService.convert(
+        10,
+        fromRaw: r'$',
+        toCode: 'CNY',
+        usdRates: rates,
+      );
+      expect(cny, closeTo(72.0, 0.001));
+    });
+  });
+
+  group('PingSeriesProcessor', () {
+    final base = DateTime.utc(2026, 12, 7, 10, 0);
+
+    test('breaks gaps when connectGaps is false and bridges when true', () {
+      final raw = [
+        PingRecord(taskId: 1, time: base, value: 120),
+        PingRecord(taskId: 1, time: base.add(const Duration(minutes: 1)), value: -1),
+        PingRecord(taskId: 1, time: base.add(const Duration(minutes: 2)), value: 130),
+      ];
+
+      final broken = PingSeriesProcessor.process(
+        raw,
+        smoothSpikes: false,
+        connectGaps: false,
+      );
+      expect(broken.length, 3);
+      expect(broken[1].isLoss, isTrue);
+      expect(broken[1].displayMs, isNull);
+
+      final bridged = PingSeriesProcessor.process(
+        raw,
+        smoothSpikes: false,
+        connectGaps: true,
+      );
+      expect(bridged.length, 2);
+      expect(bridged.every((p) => p.displayMs != null), isTrue);
+    });
+
+    test('clamps extreme spike while preserving rawMs when smoothSpikes is true', () {
+      final values = [100, 102, 99, 101, 2500, 100, 98, 103, 101];
+      final raw = [
+        for (var i = 0; i < values.length; i++)
+          PingRecord(
+            taskId: 1,
+            time: base.add(Duration(minutes: i)),
+            value: values[i],
+          ),
+      ];
+
+      final processed = PingSeriesProcessor.process(
+        raw,
+        smoothSpikes: true,
+        connectGaps: false,
+      );
+      final spike = processed[4];
+      expect(spike.rawMs, 2500);
+      expect(spike.isClamped, isTrue);
+      expect(spike.displayMs!, lessThan(300));
+    });
+  });
+
+  group('KomariClient protocol, fallback & auth', () {
+    test('parses RPC2 getNodes map and getNodesLatestStatus with ping stats', () async {
+      final vault = MemorySecureVault();
+      await vault.writeApiKey('s1', 'super-secret-api-key-1234');
+      final dio = Dio(BaseOptions(baseUrl: 'https://example.test'));
+      final adapter = _MockAdapter((req) {
+        final body = req.data as Map<String, dynamic>;
+        expect(req.headers['Authorization'], 'Bearer super-secret-api-key-1234');
+        if (body['method'] == 'common:getNodes') {
+          return _jsonResponse({
+            'jsonrpc': '2.0',
+            'id': body['id'],
+            'result': {
+              'n1': {
+                'uuid': 'n1',
+                'name': 'LAX-01',
+                'region': '🇺🇸',
+                'cpu_cores': 3,
+                'mem_total': 4096,
+              },
+            },
+          });
+        }
+        return _jsonResponse({
+          'jsonrpc': '2.0',
+          'id': body['id'],
+          'result': {
+            'n1': {
+              'client': 'n1',
+              'cpu': 22.5,
+              'ram': 1024,
+              'ram_total': 4096,
+              'net_in': 7500,
+              'net_out': 653,
+              'online': true,
+              'uptime': 8467200,
+              'ping': {
+                '1': {
+                  'name': '福建移动',
+                  'latest': 168,
+                  'avg': 165,
+                  'loss': 2.5,
+                  'min': 150,
+                  'max': 210,
+                  'tail': 0.12,
+                },
+              },
+            },
+          },
+        });
+      });
+      dio.httpClientAdapter = adapter;
+
+      final client = KomariClient(
+        profile: ServerProfile(
+          id: 's1',
+          name: 'Test',
+          baseUrl: 'https://example.test',
+          authMode: AuthMode.apiKey,
+          createdAt: DateTime.utc(2026),
+        ),
+        vault: vault,
+        dio: dio,
+      );
+
+      final nodes = await client.getNodes();
+      expect(nodes.length, 1);
+      expect(nodes.first.regionCode, 'US');
+
+      final statuses = await client.getNodesLatestStatus();
+      expect(statuses['n1']?.online, isTrue);
+      expect(statuses['n1']?.ping['1']?.name, '福建移动');
+      expect(statuses['n1']?.ping['1']?.latest, 168);
+    });
+
+    test('falls back to REST /api/nodes when RPC2 returns 404', () async {
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'https://legacy.test',
+          validateStatus: (s) => s != null && s < 600,
+        ),
+      );
+      dio.httpClientAdapter = _MockAdapter((req) {
+        if (req.path == '/api/rpc2') {
+          return _jsonResponse({'error': 'not found'}, status: 404);
+        }
+        if (req.path == '/api/nodes') {
+          return _jsonResponse({
+            'status': 'success',
+            'data': [
+              {'uuid': 'legacy-1', 'name': 'HK-Legacy', 'region': 'HK'},
+            ],
+          });
+        }
+        return _jsonResponse({}, status: 404);
+      });
+
+      final client = KomariClient(
+        profile: ServerProfile(
+          id: 's2',
+          name: 'Legacy',
+          baseUrl: 'https://legacy.test',
+          createdAt: DateTime.utc(2026),
+        ),
+        vault: MemorySecureVault(),
+        dio: dio,
+      );
+
+      final nodes = await client.getNodes();
+      expect(nodes.single.name, 'HK-Legacy');
+    });
+
+    test('login extracts session_token and surfaces 2FA requirement', () async {
+      final vault = MemorySecureVault();
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'https://auth.test',
+          validateStatus: (s) => s != null && s < 600,
+        ),
+      );
+      dio.httpClientAdapter = _MockAdapter((req) {
+        final data = req.data as Map<String, dynamic>;
+        if (data['2fa_code'] == null) {
+          return _jsonResponse(
+            {'status': 'error', 'message': '2FA code is required'},
+            status: 401,
+          );
+        }
+        return _jsonResponse({
+          'status': 'success',
+          'data': {
+            'set-cookie': {'session_token': 'tok_abc_999'},
+          },
+        });
+      });
+
+      final client = KomariClient(
+        profile: ServerProfile(
+          id: 's3',
+          name: 'Auth',
+          baseUrl: 'https://auth.test',
+          authMode: AuthMode.password,
+          createdAt: DateTime.utc(2026),
+        ),
+        vault: vault,
+        dio: dio,
+      );
+
+      expect(
+        () => client.loginWithPassword(username: 'admin', password: 'pw'),
+        throwsA(
+          isA<KomariException>().having(
+            (e) => e.kind,
+            'kind',
+            KomariErrorKind.twoFactorRequired,
+          ),
+        ),
+      );
+
+      final tok = await client.loginWithPassword(
+        username: 'admin',
+        password: 'pw',
+        twoFactorCode: '123456',
+      );
+      expect(tok, 'tok_abc_999');
+      expect(await vault.readSessionToken('s3'), 'tok_abc_999');
+    });
+
+    test('admin:exec attaches X-2FA-Code header and params.2fa_code', () async {
+      final vault = MemorySecureVault();
+      await vault.writeSessionToken('s4', 'sess_xyz');
+      final dio = Dio(BaseOptions(baseUrl: 'https://ops.test'));
+      final adapter = _MockAdapter((req) {
+        final body = req.data as Map<String, dynamic>;
+        final params = body['params'] as Map<String, dynamic>;
+        expect(req.headers['Cookie'], 'session_token=sess_xyz');
+        expect(req.headers['X-2FA-Code'], '654321');
+        expect(params['2fa_code'], '654321');
+        return _jsonResponse({
+          'jsonrpc': '2.0',
+          'id': body['id'],
+          'result': {'task_id': 'task_001'},
+        });
+      });
+      dio.httpClientAdapter = adapter;
+
+      final client = KomariClient(
+        profile: ServerProfile(
+          id: 's4',
+          name: 'Ops',
+          baseUrl: 'https://ops.test',
+          authMode: AuthMode.password,
+          createdAt: DateTime.utc(2026),
+        ),
+        vault: vault,
+        dio: dio,
+      );
+
+      final tid = await client.adminExec(
+        command: 'uptime',
+        clients: ['u1'],
+        twoFactorCode: '654321',
+      );
+      expect(tid, 'task_001');
+    });
+  });
+
+  group('NodeDailyTraffic', () {
+    test('calculates cumulative counter delta and peak speeds', () {
+      final t0 = DateTime.utc(2026, 12, 7, 0, 0);
+      final recs = [
+        LoadRecord(
+          client: 'n1',
+          time: t0,
+          netIn: 100,
+          netOut: 50,
+          netTotalDown: 1000,
+          netTotalUp: 500,
+        ),
+        LoadRecord(
+          client: 'n1',
+          time: t0.add(const Duration(hours: 1)),
+          netIn: 5000,
+          netOut: 1200,
+          netTotalDown: 9000,
+          netTotalUp: 2500,
+        ),
+      ];
+      final daily = NodeDailyTraffic.fromRecords(recs);
+      expect(daily.downBytes, 8000);
+      expect(daily.upBytes, 2000);
+      expect(daily.peakDownSpeed, 5000);
+      expect(daily.peakUpSpeed, 1200);
+    });
+  });
+
+  group('AppSkin & AppSettings multi-skin preferences', () {
+    test('matches Komari server theme strings to built-in skins with fallback', () {
+      expect(AppSkin.matchServerTheme('SAO'), AppSkin.saoAurora);
+      expect(AppSkin.matchServerTheme('Komari-Theme-SAO'), AppSkin.saoAurora);
+      expect(AppSkin.matchServerTheme('PurCarte'), AppSkin.purCarte);
+      expect(AppSkin.matchServerTheme('default'), AppSkin.official);
+      expect(AppSkin.matchServerTheme('cyber-dark'), AppSkin.cyberNeon);
+      expect(AppSkin.matchServerTheme('sakura-pink'), AppSkin.sakuraRose);
+      expect(
+        AppSkin.matchServerTheme('custom-unknown', fallback: AppSkin.saoEmerald),
+        AppSkin.saoEmerald,
+      );
+    });
+
+    test('round-trips skin and autoMatchServerTheme in AppSettings JSON', () {
+      const defaults = AppSettings();
+      expect(defaults.skin, AppSkin.saoAurora);
+      expect(defaults.autoMatchServerTheme, isTrue);
+
+      final updated = defaults.copyWith(
+        skin: AppSkin.purCarte,
+        autoMatchServerTheme: false,
+      );
+      final restored = AppSettings.fromJson(updated.toJson());
+      expect(restored.skin, AppSkin.purCarte);
+      expect(restored.autoMatchServerTheme, isFalse);
+    });
+
+    test('maps stability score to SAO rank grades', () {
+      expect(HudRankBadge.rankLabel(99.5), 'SSS');
+      expect(HudRankBadge.rankLabel(92.0), 'SS');
+      expect(HudRankBadge.rankLabel(85.0), 'S');
+      expect(HudRankBadge.rankLabel(72.0), 'A');
+      expect(HudRankBadge.rankLabel(60.0), 'B');
+      expect(HudRankBadge.rankLabel(40.0), 'C');
+    });
+  });
+}
