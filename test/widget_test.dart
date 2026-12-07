@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komari_app/app/theme/sao_theme.dart';
+import 'package:komari_app/background/widget_sync.dart';
 import 'package:komari_app/core/network/komari_client.dart';
 import 'package:komari_app/core/network/rpc_models.dart';
 import 'package:komari_app/core/storage/secure_vault.dart';
@@ -53,6 +54,73 @@ ResponseBody _jsonResponse(
 }
 
 void main() {
+  group('KomariWidgetSync', () {
+    test('builds a typed snapshot for cluster and target node', () {
+      final node = NodeInfo(
+        uuid: 'node-1',
+        name: 'Tokyo-01',
+        region: 'JP',
+        memTotal: 1024,
+        diskTotal: 4096,
+      );
+      final server = ServerProfile(
+        id: 'site-1',
+        name: 'Test site',
+        baseUrl: 'https://example.test',
+        createdAt: DateTime.utc(2026),
+      );
+      final payload = KomariWidgetSync.buildPayload(
+        server: server,
+        siteTitle: 'Komari test',
+        nodes: [node],
+        statuses: {
+          node.uuid: NodeStatus(
+            uuid: node.uuid,
+            online: true,
+            cpu: 12,
+            ram: 512,
+            ramTotal: 1024,
+            disk: 2048,
+            diskTotal: 4096,
+            netIn: 100,
+            netOut: 200,
+          ),
+        },
+        settings: const AppSettings(),
+      );
+
+      expect(
+        payload.keys,
+        containsAll([
+          'cluster_title',
+          'cluster_online',
+          'cluster_offline_count',
+          'cluster_cpu',
+          'cluster_cpu_int',
+          'cluster_speed',
+          'cluster_expiry',
+          'cluster_updated',
+          'node_uuid',
+          'node_name',
+          'node_status',
+          'node_online',
+          'node_cpu_text',
+          'node_cpu_int',
+          'node_ram_text',
+          'node_ram_int',
+          'node_speed',
+          'node_updated',
+          'snapshot_written_at',
+        ]),
+      );
+      expect(payload['node_name'], '${node.flagEmoji} ${node.name}');
+      expect(
+        DateTime.tryParse(payload['snapshot_written_at']! as String),
+        isNotNull,
+      );
+    });
+  });
+
   group('KomariFormatters', () {
     test('formats bytes and speeds cleanly', () {
       expect(KomariFormatters.formatBytes(653), '653 B');
