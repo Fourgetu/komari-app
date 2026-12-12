@@ -11,6 +11,7 @@ import '../../background/widget_sync.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/node_provider_service.dart';
 import '../../data/models/komari_models.dart';
+import '../../shared/widgets/cpu_benchmark_tile.dart';
 import '../../shared/widgets/provider_detail_sheet.dart';
 import '../../shared/widgets/sao_hud_graphics.dart';
 import '../../shared/widgets/sao_widgets.dart';
@@ -763,6 +764,10 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
 
     final systemCard = _InfoPanel(
       title: '系统',
+      leading: CpuBenchmarkTile(
+        cpuName: info.cpuName,
+        cpuCores: info.cpuCores,
+      ),
       rowActions: {
         if (providerMeta.hasAnyInfo)
           '厂商': () => showNodeProviderSheet(
@@ -779,10 +784,6 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
       },
       rows: [
         ('状态', bundle.isOnline ? '在线' : '离线'),
-        (
-          'CPU',
-          '${info.cpuName.isEmpty ? '-' : info.cpuName}${info.cpuCores > 0 ? ' (x${info.cpuCores})' : ''}',
-        ),
         ('架构', info.arch.isEmpty ? '-' : info.arch),
         (
           '虚拟化',
@@ -1403,6 +1404,7 @@ class _InfoPanel extends StatelessWidget {
   const _InfoPanel({
     required this.title,
     required this.rows,
+    this.leading,
     this.trailing,
     this.footer,
     this.rowActions = const {},
@@ -1410,6 +1412,7 @@ class _InfoPanel extends StatelessWidget {
 
   final String title;
   final List<(String, String)> rows;
+  final Widget? leading;
   final Widget? trailing;
   final Widget? footer;
   final Map<String, VoidCallback> rowActions;
@@ -1439,6 +1442,7 @@ class _InfoPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
+          ?leading,
           for (final (k, v) in rows) _buildRow(p, k, v, rowActions[k]),
           ?footer,
         ],
