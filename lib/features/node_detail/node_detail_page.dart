@@ -4,15 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme/sao_theme.dart';
 import '../../background/widget_sync.dart';
-import '../../core/utils/cpu_benchmark.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/node_provider_service.dart';
 import '../../data/models/komari_models.dart';
+import '../../shared/widgets/cpu_benchmark_tile.dart';
 import '../../shared/widgets/provider_detail_sheet.dart';
 import '../../shared/widgets/sao_hud_graphics.dart';
 import '../../shared/widgets/sao_widgets.dart';
@@ -765,7 +764,10 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
 
     final systemCard = _InfoPanel(
       title: '系统',
-      customRows: {'CPU': _CpuTierBlock(info: info)},
+      leading: CpuBenchmarkTile(
+        cpuName: info.cpuName,
+        cpuCores: info.cpuCores,
+      ),
       rowActions: {
         if (providerMeta.hasAnyInfo)
           '厂商': () => showNodeProviderSheet(
@@ -782,7 +784,6 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
       },
       rows: [
         ('状态', bundle.isOnline ? '在线' : '离线'),
-        ('CPU', ''),
         ('架构', info.arch.isEmpty ? '-' : info.arch),
         (
           '虚拟化',
@@ -1399,181 +1400,21 @@ class _NodeDetailPageState extends ConsumerState<NodeDetailPage> {
   }
 }
 
-class _CpuTierBlock extends StatelessWidget {
-  const _CpuTierBlock({required this.info});
-
-  final NodeInfo info;
-
-  Future<void> _openRanking(BuildContext context) async {
-    try {
-      if (await launchUrl(
-        Uri.parse(passMarkCpuLookupUrl(info.cpuName)),
-        mode: LaunchMode.externalApplication,
-      )) {
-        return;
-      }
-    } on Exception {
-      // Some platforms throw instead of returning false when launch fails.
-    }
-    if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('无法打开 CPU Mark 排行')));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.sao;
-    final rating = cpuBenchmarkRating(info.cpuName);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final (textColor, barColor) = switch (rating.tier) {
-      CpuBenchmarkTier.s => (
-        isDark ? const Color(0xFFFACC15) : const Color(0xFFCA8A04),
-        const Color(0xFFEAB308),
-      ),
-      CpuBenchmarkTier.a => (
-        isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
-        const Color(0xFF3B82F6),
-      ),
-      CpuBenchmarkTier.b => (
-        isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
-        const Color(0xFF22C55E),
-      ),
-      CpuBenchmarkTier.c => (
-        isDark ? const Color(0xFFFB923C) : const Color(0xFFEA580C),
-        const Color(0xFFF97316),
-      ),
-      CpuBenchmarkTier.d => (
-        isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
-        const Color(0xFFF87171),
-      ),
-      CpuBenchmarkTier.unknown => (p.textMuted, p.textMuted),
-    };
-    final cpuName = info.cpuName.isEmpty ? '-' : info.cpuName;
-    final cpuValue =
-        '$cpuName${info.cpuCores > 0 ? ' (${info.cpuCores} vCPU)' : ''}';
-    final tooltip =
-        '参考公开天梯与型号代际的本地近似分级${info.cpuCores > 0 ? '，不代表当前 ${info.cpuCores} vCPU 的实测性能' : ''}。${rating.description}';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              Text('CPU', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
-              InkWell(
-                onTap: () => _openRanking(context),
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: p.borderSubtle),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.bar_chart_rounded,
-                        size: 12,
-                        color: p.textSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          'CPU Mark 排行',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: p.textSecondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 3),
-                      Icon(
-                        Icons.open_in_new_rounded,
-                        size: 10,
-                        color: p.textMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            cpuValue,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: p.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Tooltip(
-            triggerMode: TooltipTriggerMode.tap,
-            message: tooltip,
-            child: Row(
-              children: [
-                Text(
-                  rating.tier.letter,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: textColor,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SaoProgressBar(
-                    percent: rating.percent.toDouble(),
-                    color: barColor,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  rating.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _InfoPanel extends StatelessWidget {
   const _InfoPanel({
     required this.title,
     required this.rows,
+    this.leading,
     this.trailing,
     this.footer,
-    this.customRows = const {},
     this.rowActions = const {},
   });
 
   final String title;
   final List<(String, String)> rows;
+  final Widget? leading;
   final Widget? trailing;
   final Widget? footer;
-  final Map<String, Widget> customRows;
   final Map<String, VoidCallback> rowActions;
 
   @override
@@ -1601,8 +1442,8 @@ class _InfoPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          for (final (k, v) in rows)
-            customRows[k] ?? _buildRow(p, k, v, rowActions[k]),
+          ?leading,
+          for (final (k, v) in rows) _buildRow(p, k, v, rowActions[k]),
           ?footer,
         ],
       ),
