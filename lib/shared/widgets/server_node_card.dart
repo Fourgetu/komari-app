@@ -773,6 +773,7 @@ Future<void> showTodayTrafficModal(
   final p = context.sao;
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
     backgroundColor: p.card,
     shape: const RoundedRectangleBorder(
@@ -789,7 +790,7 @@ Future<void> showTodayTrafficModal(
         final d = snap.data ?? NodeDailyTraffic.empty;
         String fmtTime(DateTime? t) =>
             t == null ? '' : ' (${DateFormat('HH:mm').format(t.toLocal())})';
-        return Padding(
+        final content = Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -888,6 +889,10 @@ Future<void> showTodayTrafficModal(
               ),
             ],
           ),
+        );
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(child: content),
         );
       },
     ),
